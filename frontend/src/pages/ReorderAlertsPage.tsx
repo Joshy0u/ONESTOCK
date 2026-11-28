@@ -8,10 +8,13 @@ import { KpiCard } from "../components/KpiCard";
 import { Card } from "../components/Card";
 import { DataTable, type Column } from "../components/DataTable";
 import { StatusChip } from "../components/StatusChip";
-import { money, num, qty, statusLabel } from "../lib/format";
-import type { InventoryPosition, ReplenishmentRecommendation } from "../types";
+import { money, num, qty } from "../lib/format";
+import type { ReplenishmentRecommendation } from "../types";
 
-const recColumns: Column<ReplenishmentRecommendation>[] = [
+/** One row of the merged table: the Q2 recommendation plus SKU and unit cost from inventory. */
+type ReorderRow = ReplenishmentRecommendation & { sku: string | null; unit_cost: number | null };
+
+const columns: Column<ReorderRow>[] = [
   { key: "location", header: "Location", render: (r) => r.location },
   {
     key: "product",
@@ -19,7 +22,9 @@ const recColumns: Column<ReplenishmentRecommendation>[] = [
     render: (r) => (
       <div className="cell-stack">
         <span className="cell-title">{r.product}</span>
-        <span className="cell-sub">{r.unit}</span>
+        <span className="cell-sub">
+          {r.sku ?? "—"} · {r.unit}
+        </span>
       </div>
     ),
   },
@@ -38,46 +43,13 @@ const recColumns: Column<ReplenishmentRecommendation>[] = [
   { key: "action", header: "Recommended", render: (r) => <StatusChip status={r.recommended_action} /> },
   { key: "suggested", header: "Suggested qty", align: "right", render: (r) => qty(r.suggested_qty) },
   { key: "supplier", header: "Preferred supplier", render: (r) => r.preferred_supplier ?? "—" },
+  { key: "unit_cost", header: "Unit cost", align: "right", render: (r) => (r.unit_cost == null ? "—" : money(r.unit_cost)) },
   {
     key: "cost",
     header: "Est. cost",
     align: "right",
     render: (r) => (r.est_purchase_cost == null ? "—" : money(r.est_purchase_cost)),
   },
-];
-
-const lowColumns: Column<InventoryPosition>[] = [
-  {
-    key: "product",
-    header: "Product",
-    render: (r) => (
-      <div className="cell-stack">
-        <span className="cell-title">{r.product}</span>
-        <span className="cell-sub">{r.sku}</span>
-      </div>
-    ),
-  },
-  { key: "location", header: "Location", render: (r) => r.location },
-  {
-    key: "available",
-    header: "Available",
-    align: "right",
-    render: (r) => (
-      <div className="cell-stack cell-stack--right">
-        <span className="cell-title">
-          {qty(r.quantity_on_hand)} <span className="cell-unit">{r.unit}</span>
-        </span>
-        <span className="cell-sub">Min. {qty(r.reorder_point)}</span>
-      </div>
-    ),
-  },
-  { key: "reorder_qty", header: "Reorder qty", align: "right", render: (r) => qty(r.reorder_quantity) },
-  {
-    key: "status",
-    header: "Status",
-    render: (r) => <StatusChip status={r.stock_status} label={statusLabel(r.stock_status)} />,
-  },
-  { key: "cost", header: "Unit cost", align: "right", render: (r) => money(r.unit_cost) },
 ];
 
 export function ReorderAlertsPage() {
@@ -89,6 +61,15 @@ export function ReorderAlertsPage() {
     const rows = recs.data ?? [];
     return scopeName ? rows.filter((r) => r.location === scopeName) : rows;
   }, [recs.data, scopeName]);
+
+  // Add SKU and unit cost from inventory (product names are unique, so location + product finds the row).
+  const rows = useMemo<ReorderRow[]>(() => {
+    const byKey = new Map(scopedInventory.map((i) => [`${i.location}|${i.product}`, i]));
+    return scopedRecs.map((r) => {
+      const inv = byKey.get(`${r.location}|${r.product}`);
+      return { ...r, sku: inv?.sku ?? null, unit_cost: inv?.unit_cost ?? null };
+    });
+  }, [scopedRecs, scopedInventory]);
 
   const attention = useMemo(
     () =>
@@ -122,19 +103,19 @@ export function ReorderAlertsPage() {
         <KpiCard icon={<Wallet size={18} />} label="Estimated purchase cost" value={money(estCost, 0)} sub="For recommended buys" />
       </section>
 
-      <Card title="Replenishment recommendations" count={scopedRecs.length} subtitle="Top positions that need action, netting inbound purchase orders against the reorder point.">
+      <Card
+        title="Replenishment recommendations"
+        count={rows.length}
+        subtitle="Every position at or below its reorder point, with what to do next: covered by inbound stock, transfer from a DC, or create a purchase order."
+      >
         <DataTable
-          columns={recColumns}
-          rows={scopedRecs}
+          columns={columns}
+          rows={rows}
           rowKey={(r) => `${r.location}-${r.product}`}
           loading={recs.loading}
           error={recs.error}
-          emptyText="Nothing to reorder right now."
+          emptyText="Every position is above its reorder point."
         />
-      </Card>
-
-      <Card title="Positions below reorder point" count={attention.length}>
-        <DataTable columns={lowColumns} rows={attention} rowKey={(r) => r.inventory_id} emptyText="Every position is above its reorder point." />
       </Card>
     </>
   );
