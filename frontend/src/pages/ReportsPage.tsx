@@ -5,15 +5,13 @@ import { PageHeader } from "../components/PageHeader";
 import { Card } from "../components/Card";
 import { Tabs } from "../components/Tabs";
 import { DataTable, type Column } from "../components/DataTable";
-import { StatusChip } from "../components/StatusChip";
-import { dateTime, money, num, pct, qty, shortDate, statusLabel } from "../lib/format";
-import type { AgingStockRow, NetworkPositionRow, SellThroughRow, TransferPipelineRow } from "../types";
+import { money, num, pct, qty, shortDate } from "../lib/format";
+import type { AgingStockRow, NetworkPositionRow, SellThroughRow } from "../types";
 
 const TABS = [
   { id: "network-position", label: "Network position" },
   { id: "aging-stock", label: "Aging stock" },
   { id: "sell-through", label: "Store sell-through" },
-  { id: "transfer-pipeline", label: "Transfer pipeline" },
 ];
 
 const networkColumns: Column<NetworkPositionRow>[] = [
@@ -74,19 +72,6 @@ const sellColumns: Column<SellThroughRow>[] = [
   { key: "revenue", header: "Revenue", align: "right", render: (r) => money(r.revenue) },
 ];
 
-const transferColumns: Column<TransferPipelineRow>[] = [
-  { key: "id", header: "Transfer", render: (r) => <span className="mono">TO-{String(r.transfer_order_id).padStart(4, "0")}</span> },
-  { key: "route", header: "Route", render: (r) => `${r.from_location} → ${r.to_location}` },
-  { key: "status", header: "Status", render: (r) => <StatusChip status={r.status} label={statusLabel(r.status)} /> },
-  { key: "carrier", header: "Carrier", render: (r) => r.carrier ?? "—" },
-  { key: "tracking", header: "Tracking", render: (r) => <span className="mono">{r.tracking_number ?? "—"}</span> },
-  { key: "lines", header: "Lines", align: "right", render: (r) => `${r.lines_fully_received}/${r.product_lines}` },
-  { key: "value", header: "Value shipped", align: "right", render: (r) => money(r.value_shipped) },
-  { key: "shipped", header: "Shipped", render: (r) => dateTime(r.ship_date) },
-  { key: "hours", header: "Hours on road", align: "right", render: (r) => (r.hours_on_road == null ? "—" : qty(r.hours_on_road)) },
-  { key: "check", header: "Delivery", render: (r) => <StatusChip status={r.delivery_check} /> },
-];
-
 function NetworkTab() {
   const q = useApi(() => api.networkPosition(50));
   return (
@@ -111,15 +96,6 @@ function SellTab() {
     </Card>
   );
 }
-function TransferTab() {
-  const q = useApi(() => api.transferPipeline());
-  return (
-    <Card title="Transfer pipeline" count={q.data?.length} subtitle="DC-to-store transfers with their shipment and carrier status.">
-      <DataTable columns={transferColumns} rows={q.data ?? []} rowKey={(r) => r.transfer_order_id} loading={q.loading} error={q.error} emptyText="No transfers found." />
-    </Card>
-  );
-}
-
 export function ReportsPage() {
   const [params, setParams] = useSearchParams();
   const tab = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as string) : "network-position";
@@ -138,7 +114,6 @@ export function ReportsPage() {
       {tab === "network-position" ? <NetworkTab /> : null}
       {tab === "aging-stock" ? <AgingTab /> : null}
       {tab === "sell-through" ? <SellTab /> : null}
-      {tab === "transfer-pipeline" ? <TransferTab /> : null}
     </>
   );
 }

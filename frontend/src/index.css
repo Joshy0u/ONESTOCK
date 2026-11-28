@@ -950,12 +950,6 @@ p {
 }
 
 /* ---------- network map ---------- */
-.map-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
-  align-items: start;
-}
 .map-stage {
   position: relative;
   padding: 0;
@@ -1071,23 +1065,45 @@ p {
   color: var(--ink-soft);
 }
 .map-tile .pill { margin-top: 4px; }
-.map-side {
-  display: flex;
-  flex-direction: column;
+/* location details: opens under the location cards, same width */
+.map-detail {
   gap: 16px;
 }
-.map-panel {
-  gap: 12px;
-}
-.map-panel h3 {
+.map-detail h3 {
   font-size: 18px;
   font-weight: 600;
 }
-.map-panel h4 {
+.map-detail h4 {
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-soft);
-  margin-top: 4px;
+}
+.map-detail__body {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 2.4fr);
+  gap: 32px;
+  align-items: start;
+}
+.map-detail__reorder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.map-detail__reorder-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.mini-list.map-detail__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+}
+/* two columns: the bottom row has no divider line */
+.mini-list.map-detail__list li:nth-last-child(2):nth-child(odd) {
+  border-bottom: none;
 }
 .map-panel__head {
   display: flex;
@@ -1157,7 +1173,7 @@ p {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .two-col,
-  .map-layout {
+  .map-detail__body {
     grid-template-columns: 1fr;
   }
 }

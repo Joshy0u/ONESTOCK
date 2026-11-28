@@ -147,8 +147,8 @@ export function OverviewPage() {
         <Card
           title="Recent activity"
           actions={
-            <Link to="/reports?tab=transfer-pipeline" className="link">
-              View all activity <ArrowRight size={14} />
+            <Link to="/network" className="link">
+              View transfers <ArrowRight size={14} />
             </Link>
           }
         >

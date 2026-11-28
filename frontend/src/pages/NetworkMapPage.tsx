@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Map, RefreshCw, X } from "lucide-react";
+import { ArrowRight, RefreshCw, X } from "lucide-react";
 import { api } from "../api/client";
 import { useApi } from "../hooks/useApi";
 import { useApp } from "../context/AppContext";
 import { PageHeader } from "../components/PageHeader";
 import { StatusChip } from "../components/StatusChip";
+import { TransferPipelineTable } from "../components/TransferPipelineTable";
 import { money, num, qty, statusLabel } from "../lib/format";
 // Type-only import: the Three.js scene module (and the `three` package) is only
 // loaded at runtime when ENABLE_3D_MAP is true. See the dynamic import below.
@@ -20,7 +21,6 @@ const ENABLE_3D_MAP = false;
 export function NetworkMapPage() {
   const { locations, inventory, loading: appLoading, error: appError, reload } = useApp();
   const transfers = useApi(() => api.transferPipeline());
-  const carriers = useApi(() => api.carriers());
 
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<NetworkScene | null>(null);
@@ -57,6 +57,13 @@ export function NetworkMapPage() {
   }, [showReorder, showTransfers, selected]);
 
   const focused = selected === null ? null : (locations.find((l) => l.location_id === selected) ?? null);
+  const detailRef = useRef<HTMLElement>(null);
+  // Only scroll when the details would open out of sight (small screens); otherwise keep the cards in view.
+  useEffect(() => {
+    const el = detailRef.current;
+    if (selected === null || !el) return;
+    if (el.getBoundingClientRect().top > window.innerHeight - 120) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [selected]);
   const focusedRows = useMemo(
     () =>
       selected === null
@@ -68,7 +75,6 @@ export function NetworkMapPage() {
     [inventory, selected],
   );
   const inTransit = (transfers.data ?? []).filter((t) => t.status === "IN_TRANSIT");
-  const activeCarriers = new Set((transfers.data ?? []).map((t) => t.carrier).filter(Boolean));
 
   return (
     <>
@@ -102,7 +108,6 @@ export function NetworkMapPage() {
               onClick={() => {
                 reload();
                 transfers.reload();
-                carriers.reload();
               }}
             >
               <RefreshCw size={16} /> Refresh
@@ -111,7 +116,6 @@ export function NetworkMapPage() {
         }
       />
 
-      <div className="map-layout">
         {ENABLE_3D_MAP ? (
         <div className="map-stage card">
           <div ref={containerRef} className="map-canvas" />
@@ -164,39 +168,40 @@ export function NetworkMapPage() {
                 );
               })}
             </div>
-            {inTransit.length ? (
-              <div className="muted small">
-                In transit: {inTransit.map((t) => `${t.from_location} → ${t.to_location}`).join(" · ")}
-              </div>
-            ) : null}
           </div>
         )}
 
-        <aside className="map-side">
-          {focused ? (
-            <div className="card map-panel">
-              <div className="map-panel__head">
-                <div>
-                  <div className="eyebrow">{focused.location_type === "DC" ? "Distribution centre" : "Store"}</div>
-                  <h3>{focused.name}</h3>
-                  <div className="muted small">
-                    {focused.address}, {focused.city} {focused.state}
-                  </div>
-                </div>
-                <button className="icon-btn" type="button" onClick={() => setSelected(null)} aria-label="Clear focus">
-                  <X size={16} />
-                </button>
+      {focused ? (
+        <section ref={detailRef} className="card map-detail" aria-label={`${focused.name} details`}>
+          <div className="map-panel__head">
+            <div>
+              <div className="eyebrow">{focused.location_type === "DC" ? "Distribution centre" : "Store"}</div>
+              <h3>{focused.name}</h3>
+              <div className="muted small">
+                {focused.address}, {focused.city} {focused.state}
               </div>
-              <dl className="stat-list">
-                <div><dt>SKUs stocked</dt><dd>{num(focused.skus_stocked)}</dd></div>
-                <div><dt>Units on hand</dt><dd>{num(focused.units_on_hand)}</dd></div>
-                <div><dt>Value at cost</dt><dd>{money(focused.value_on_hand, 0)}</dd></div>
-                <div><dt>Capacity</dt><dd>{focused.total_storage_space ? `${num(focused.total_storage_space)} ft²` : "—"}</dd></div>
-                <div><dt>Low stock</dt><dd className={focused.low_stock ? "text-warn" : ""}>{focused.low_stock}</dd></div>
-                <div><dt>Out of stock</dt><dd className={focused.out_of_stock ? "text-danger" : ""}>{focused.out_of_stock}</dd></div>
-              </dl>
-              <h4>Closest to reorder</h4>
-              <ul className="mini-list">
+            </div>
+            <button className="icon-btn" type="button" onClick={() => setSelected(null)} aria-label="Close location details">
+              <X size={16} />
+            </button>
+          </div>
+          <div className="map-detail__body">
+            <dl className="stat-list">
+              <div><dt>SKUs stocked</dt><dd>{num(focused.skus_stocked)}</dd></div>
+              <div><dt>Units on hand</dt><dd>{num(focused.units_on_hand)}</dd></div>
+              <div><dt>Value at cost</dt><dd>{money(focused.value_on_hand, 0)}</dd></div>
+              <div><dt>Capacity</dt><dd>{focused.total_storage_space ? `${num(focused.total_storage_space)} ft²` : "—"}</dd></div>
+              <div><dt>Low stock</dt><dd className={focused.low_stock ? "text-warn" : ""}>{focused.low_stock}</dd></div>
+              <div><dt>Out of stock</dt><dd className={focused.out_of_stock ? "text-danger" : ""}>{focused.out_of_stock}</dd></div>
+            </dl>
+            <div className="map-detail__reorder">
+              <div className="map-detail__reorder-head">
+                <h4>Closest to reorder</h4>
+                <Link to="/reorder" className="link">
+                  Open reorder alerts <ArrowRight size={14} />
+                </Link>
+              </div>
+              <ul className="mini-list map-detail__list">
                 {focusedRows.map((r) => (
                   <li key={r.inventory_id}>
                     <div className="cell-stack">
@@ -209,36 +214,12 @@ export function NetworkMapPage() {
                   </li>
                 ))}
               </ul>
-              <Link to="/reorder" className="link">
-                Open reorder alerts <ArrowRight size={14} />
-              </Link>
-            </div>
-          ) : null}
-
-          <div className="card map-panel">
-            <div className="eyebrow">Transfers &amp; carriers</div>
-            <ul className="mini-list">
-              {(transfers.data ?? []).map((t) => (
-                <li key={t.transfer_order_id}>
-                  <div className="cell-stack">
-                    <span className="cell-title">
-                      {t.from_location} → {t.to_location}
-                    </span>
-                    <span className="cell-sub">
-                      {t.carrier ?? "No carrier"} · {money(t.value_shipped, 0)}
-                    </span>
-                  </div>
-                  <StatusChip status={t.status} label={statusLabel(t.status)} />
-                </li>
-              ))}
-              {transfers.loading ? <li className="muted">Loading transfers…</li> : null}
-            </ul>
-            <div className="muted small">
-              <Map size={14} /> {activeCarriers.size} of {carriers.data?.length ?? "…"} carriers active on current transfers
             </div>
           </div>
-        </aside>
-      </div>
+        </section>
+      ) : null}
+
+      <TransferPipelineTable rows={transfers.data ?? []} loading={transfers.loading} error={transfers.error} />
     </>
   );
 }
