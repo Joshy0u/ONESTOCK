@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useApi } from "../hooks/useApi";
@@ -10,6 +10,7 @@ import { Pagination } from "../components/Pagination";
 import { TableSearch, TableSelect } from "../components/TableControls";
 import { useTableControls, type SortValue } from "../hooks/useTableControls";
 import { money, num, pct, qty, shortDate } from "../lib/format";
+import { AS_OF_DATE } from "../lib/asOf";
 import type { AgingStockRow, NetworkPositionRow, SellThroughRow } from "../types";
 
 type SortPropsFn = (key: string) => { onSort: () => void; sorted: "asc" | "desc" | undefined };
@@ -56,25 +57,48 @@ function networkColumns(sortProps: SortPropsFn): Column<NetworkPositionRow>[] {
   ];
 }
 
-const agingColumns: Column<AgingStockRow>[] = [
-  { key: "location", header: "Location", render: (r) => r.location },
-  {
-    key: "product",
-    header: "Product",
-    render: (r) => (
-      <div className="cell-stack">
-        <span className="cell-title">{r.product}</span>
-        <span className="cell-sub">{r.unit}</span>
-      </div>
-    ),
-  },
-  { key: "qty", header: "On hand", align: "right", render: (r) => qty(r.quantity_on_hand) },
-  { key: "received", header: "Last received", render: (r) => shortDate(r.last_received) },
-  { key: "sent", header: "Last sent or sold", render: (r) => shortDate(r.last_sent_or_sold) },
-  { key: "days", header: "Days idle", align: "right", render: (r) => <span className={r.days_without_movement >= 45 ? "text-danger" : ""}>{num(r.days_without_movement)}</span> },
-  { key: "value", header: "Value at cost", align: "right", render: (r) => money(r.value_at_cost) },
-  { key: "share", header: "Share of network", align: "right", render: (r) => pct(r.pct_of_network_value) },
-];
+// RR-2: every idle stock record, oldest first, with the as-of date shown.
+const AGING_SORTERS: Record<string, (r: AgingStockRow) => SortValue> = {
+  location: (r) => r.location,
+  product: (r) => r.product,
+  qty: (r) => r.quantity_on_hand,
+  received: (r) => r.last_received,
+  sent: (r) => r.last_sent_or_sold,
+  days: (r) => r.days_without_movement,
+  value: (r) => r.value_at_cost,
+  share: (r) => r.pct_of_network_value,
+};
+const agingSearch = (r: AgingStockRow) => `${r.product} ${r.location}`;
+const EMPTY_AGING: AgingStockRow[] = [];
+
+function agingColumns(sortProps: SortPropsFn): Column<AgingStockRow>[] {
+  return [
+    { key: "location", header: "Location", ...sortProps("location"), render: (r) => r.location },
+    {
+      key: "product",
+      header: "Product",
+      ...sortProps("product"),
+      render: (r) => (
+        <div className="cell-stack">
+          <span className="cell-title">{r.product}</span>
+          <span className="cell-sub">{r.unit}</span>
+        </div>
+      ),
+    },
+    { key: "qty", header: "On hand", align: "right", ...sortProps("qty"), render: (r) => qty(r.quantity_on_hand) },
+    { key: "received", header: "Last received", ...sortProps("received"), render: (r) => shortDate(r.last_received) },
+    { key: "sent", header: "Last sent or sold", ...sortProps("sent"), render: (r) => shortDate(r.last_sent_or_sold) },
+    {
+      key: "days",
+      header: "Days idle",
+      align: "right",
+      ...sortProps("days"),
+      render: (r) => <span className={r.days_without_movement >= 45 ? "text-danger" : ""}>{num(r.days_without_movement)}</span>,
+    },
+    { key: "value", header: "Value at cost", align: "right", ...sortProps("value"), render: (r) => money(r.value_at_cost) },
+    { key: "share", header: "Share of network", align: "right", ...sortProps("share"), render: (r) => pct(r.pct_of_network_value) },
+  ];
+}
 
 const sellColumns: Column<SellThroughRow>[] = [
   { key: "store", header: "Store", render: (r) => r.store },
@@ -131,10 +155,38 @@ function NetworkTab() {
   );
 }
 function AgingTab() {
-  const q = useApi(() => api.agingStock());
+  const q = useApi(() => api.agingStock(AS_OF_DATE));
+  const [location, setLocation] = useState("all");
+  const rows = q.data ?? EMPTY_AGING;
+  const locationOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.location))).sort(), [rows]);
+  const filter = useCallback((r: AgingStockRow) => location === "all" || r.location === location, [location]);
+  const table = useTableControls(rows, {
+    sorters: AGING_SORTERS,
+    initialSort: { key: "days", dir: "desc" },
+    filter,
+    searchText: agingSearch,
+    pageSize: 25,
+  });
   return (
-    <Card title="Aging stock" count={q.data?.length} subtitle="Stock records with no movement for 30+ days, by value tied up.">
-      <DataTable columns={agingColumns} rows={q.data ?? []} rowKey={(r) => `${r.location}-${r.product}`} loading={q.loading} error={q.error} emptyText="Nothing is sitting idle." />
+    <Card
+      title="Aging stock"
+      count={q.data?.length}
+      subtitle="Stock records with no movement (received, transferred or sold) for 30+ days. Oldest first; click Value at cost to see where the most money is tied up."
+      actions={<span className="pill pill--neutral">As of {shortDate(AS_OF_DATE)}</span>}
+    >
+      <div className="toolbar">
+        <TableSearch value={table.query} onChange={table.setQuery} placeholder="Search product or location…" />
+        <TableSelect value={location} onChange={setLocation} options={locationOptions} allLabel="All locations" ariaLabel="Location" />
+      </div>
+      <DataTable
+        columns={agingColumns(table.sortProps)}
+        rows={table.rows}
+        rowKey={(r) => `${r.location}-${r.product}`}
+        loading={q.loading}
+        error={q.error}
+        emptyText={rows.length ? "No stock records match these filters." : "Nothing is sitting idle."}
+      />
+      <Pagination page={table.page} pageSize={table.pageSize} total={table.total} noun="stock records" pageSizes={[10, 25, 50, 100]} onPage={table.setPage} onPageSize={table.setPageSize} />
     </Card>
   );
 }
