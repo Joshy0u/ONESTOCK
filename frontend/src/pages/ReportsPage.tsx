@@ -7,12 +7,11 @@ import { Tabs } from "../components/Tabs";
 import { DataTable, type Column } from "../components/DataTable";
 import { StatusChip } from "../components/StatusChip";
 import { dateTime, money, num, pct, qty, shortDate, statusLabel } from "../lib/format";
-import type { AgingStockRow, NetworkPositionRow, ProductDemandRow, SellThroughRow, TransferPipelineRow } from "../types";
+import type { AgingStockRow, NetworkPositionRow, SellThroughRow, TransferPipelineRow } from "../types";
 
 const TABS = [
   { id: "network-position", label: "Network position" },
   { id: "aging-stock", label: "Aging stock" },
-  { id: "abc", label: "ABC demand" },
   { id: "sell-through", label: "Store sell-through" },
   { id: "transfer-pipeline", label: "Transfer pipeline" },
 ];
@@ -54,14 +53,6 @@ const agingColumns: Column<AgingStockRow>[] = [
   { key: "days", header: "Days idle", align: "right", render: (r) => <span className={r.days_without_movement >= 45 ? "text-danger" : ""}>{num(r.days_without_movement)}</span> },
   { key: "value", header: "Value at cost", align: "right", render: (r) => money(r.value_at_cost) },
   { key: "share", header: "Share of network", align: "right", render: (r) => pct(r.pct_of_network_value) },
-];
-
-const abcColumns: Column<ProductDemandRow>[] = [
-  { key: "class", header: "Class", render: (r) => <StatusChip status={`CLASS_${r.abc_class}`} label={`Class ${r.abc_class}`} /> },
-  { key: "products", header: "Products", align: "right", render: (r) => num(r.products) },
-  { key: "pct_products", header: "Share of products", align: "right", render: (r) => pct(r.pct_of_products) },
-  { key: "spend", header: "Spend", align: "right", render: (r) => money(r.spend) },
-  { key: "pct_spend", header: "Share of spend", align: "right", render: (r) => pct(r.pct_of_spend) },
 ];
 
 const sellColumns: Column<SellThroughRow>[] = [
@@ -112,14 +103,6 @@ function AgingTab() {
     </Card>
   );
 }
-function AbcTab() {
-  const q = useApi(() => api.productDemand());
-  return (
-    <Card title="ABC demand classification" count={q.data?.length} subtitle="Products grouped by their share of purchase spend.">
-      <DataTable columns={abcColumns} rows={q.data ?? []} rowKey={(r) => r.abc_class} loading={q.loading} error={q.error} emptyText="No purchase history." />
-    </Card>
-  );
-}
 function SellTab() {
   const q = useApi(() => api.sellThrough());
   return (
@@ -154,7 +137,6 @@ export function ReportsPage() {
       <Tabs tabs={TABS} active={tab} onChange={(id) => setParams({ tab: id })} />
       {tab === "network-position" ? <NetworkTab /> : null}
       {tab === "aging-stock" ? <AgingTab /> : null}
-      {tab === "abc" ? <AbcTab /> : null}
       {tab === "sell-through" ? <SellTab /> : null}
       {tab === "transfer-pipeline" ? <TransferTab /> : null}
     </>
