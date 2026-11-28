@@ -100,24 +100,40 @@ function agingColumns(sortProps: SortPropsFn): Column<AgingStockRow>[] {
   ];
 }
 
-const sellColumns: Column<SellThroughRow>[] = [
-  { key: "store", header: "Store", render: (r) => r.store },
-  {
-    key: "product",
-    header: "Product",
-    render: (r) => (
-      <div className="cell-stack">
-        <span className="cell-title">{r.product}</span>
-        <span className="cell-sub">{r.unit}</span>
-      </div>
-    ),
-  },
-  { key: "in", header: "Units in", align: "right", render: (r) => qty(r.units_in) },
-  { key: "sold", header: "Units sold", align: "right", render: (r) => qty(r.units_sold) },
-  { key: "pct", header: "Sell-through", align: "right", render: (r) => pct(r.sell_through_pct) },
-  { key: "onhand", header: "On hand", align: "right", render: (r) => qty(r.quantity_on_hand) },
-  { key: "revenue", header: "Revenue", align: "right", render: (r) => money(r.revenue) },
-];
+// RR-6: sell-through per store and product, with search, store filter and sorting.
+const SELL_SORTERS: Record<string, (r: SellThroughRow) => SortValue> = {
+  store: (r) => r.store,
+  product: (r) => r.product,
+  in: (r) => r.units_in,
+  sold: (r) => r.units_sold,
+  pct: (r) => r.sell_through_pct,
+  onhand: (r) => r.quantity_on_hand,
+  revenue: (r) => r.revenue,
+};
+const sellSearch = (r: SellThroughRow) => `${r.product} ${r.store}`;
+const EMPTY_SELL: SellThroughRow[] = [];
+
+function sellColumns(sortProps: SortPropsFn): Column<SellThroughRow>[] {
+  return [
+    { key: "store", header: "Store", ...sortProps("store"), render: (r) => r.store },
+    {
+      key: "product",
+      header: "Product",
+      ...sortProps("product"),
+      render: (r) => (
+        <div className="cell-stack">
+          <span className="cell-title">{r.product}</span>
+          <span className="cell-sub">{r.unit}</span>
+        </div>
+      ),
+    },
+    { key: "in", header: "Units in", align: "right", ...sortProps("in"), render: (r) => qty(r.units_in) },
+    { key: "sold", header: "Units sold", align: "right", ...sortProps("sold"), render: (r) => qty(r.units_sold) },
+    { key: "pct", header: "Sell-through", align: "right", ...sortProps("pct"), render: (r) => pct(r.sell_through_pct) },
+    { key: "onhand", header: "On hand", align: "right", ...sortProps("onhand"), render: (r) => qty(r.quantity_on_hand) },
+    { key: "revenue", header: "Revenue", align: "right", ...sortProps("revenue"), render: (r) => money(r.revenue) },
+  ];
+}
 
 function NetworkTab() {
   const q = useApi(() => api.networkPosition());
@@ -192,9 +208,32 @@ function AgingTab() {
 }
 function SellTab() {
   const q = useApi(() => api.sellThrough());
+  const [store, setStore] = useState("all");
+  const rows = q.data ?? EMPTY_SELL;
+  const storeOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.store))).sort(), [rows]);
+  const filter = useCallback((r: SellThroughRow) => store === "all" || r.store === store, [store]);
+  const table = useTableControls(rows, {
+    sorters: SELL_SORTERS,
+    initialSort: { key: "pct", dir: "desc" },
+    filter,
+    searchText: sellSearch,
+    pageSize: 25,
+  });
   return (
-    <Card title="Store sell-through" count={q.data?.length} subtitle="Units sold against units received per store and product.">
-      <DataTable columns={sellColumns} rows={q.data ?? []} rowKey={(r) => `${r.store}-${r.product}`} loading={q.loading} error={q.error} emptyText="No store sales recorded." />
+    <Card title="Store sell-through" count={q.data?.length} subtitle="Units sold against units received per store and product. Highest sell-through first.">
+      <div className="toolbar">
+        <TableSearch value={table.query} onChange={table.setQuery} placeholder="Search product…" />
+        <TableSelect value={store} onChange={setStore} options={storeOptions} allLabel="All stores" ariaLabel="Store" />
+      </div>
+      <DataTable
+        columns={sellColumns(table.sortProps)}
+        rows={table.rows}
+        rowKey={(r) => `${r.store}-${r.product}`}
+        loading={q.loading}
+        error={q.error}
+        emptyText={rows.length ? "No rows match these filters." : "No store sales recorded."}
+      />
+      <Pagination page={table.page} pageSize={table.pageSize} total={table.total} noun="rows" pageSizes={[10, 25, 50, 100]} onPage={table.setPage} onPageSize={table.setPageSize} />
     </Card>
   );
 }
