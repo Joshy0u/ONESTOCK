@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { AlertTriangle, PackageX, Truck, Wallet } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ChevronDown, PackageX, Truck, Wallet } from "lucide-react";
 import { api } from "../api/client";
 import { useApi } from "../hooks/useApi";
 import { useApp } from "../context/AppContext";
@@ -8,49 +8,92 @@ import { KpiCard } from "../components/KpiCard";
 import { Card } from "../components/Card";
 import { DataTable, type Column } from "../components/DataTable";
 import { StatusChip } from "../components/StatusChip";
+import { useTableControls, type SortValue } from "../hooks/useTableControls";
 import { money, num, qty } from "../lib/format";
 import type { ReplenishmentRecommendation } from "../types";
 
 /** One row of the merged table: the Q2 recommendation plus SKU and unit cost from inventory. */
 type ReorderRow = ReplenishmentRecommendation & { sku: string | null; unit_cost: number | null };
 
-const columns: Column<ReorderRow>[] = [
-  { key: "location", header: "Location", render: (r) => r.location },
-  {
-    key: "product",
-    header: "Product",
-    render: (r) => (
-      <div className="cell-stack">
-        <span className="cell-title">{r.product}</span>
-        <span className="cell-sub">
-          {r.sku ?? "—"} · {r.unit}
-        </span>
-      </div>
-    ),
-  },
-  {
-    key: "on_hand",
-    header: "On hand",
-    align: "right",
-    render: (r) => (
-      <div className="cell-stack cell-stack--right">
-        <span className="cell-title">{qty(r.quantity_on_hand)}</span>
-        <span className="cell-sub">Min. {qty(r.reorder_point)}</span>
-      </div>
-    ),
-  },
-  { key: "inbound", header: "Inbound", align: "right", render: (r) => qty(r.inbound) },
-  { key: "action", header: "Recommended", render: (r) => <StatusChip status={r.recommended_action} /> },
-  { key: "suggested", header: "Suggested qty", align: "right", render: (r) => qty(r.suggested_qty) },
-  { key: "supplier", header: "Preferred supplier", render: (r) => r.preferred_supplier ?? "—" },
-  { key: "unit_cost", header: "Unit cost", align: "right", render: (r) => (r.unit_cost == null ? "—" : money(r.unit_cost)) },
-  {
-    key: "cost",
-    header: "Est. cost",
-    align: "right",
-    render: (r) => (r.est_purchase_cost == null ? "—" : money(r.est_purchase_cost)),
-  },
+/** Recommended actions, grouped for the quick filter buttons. */
+type ActionGroup = "all" | "TRANSFER" | "CREATE_PO" | "COVERED";
+const ACTION_FILTERS: { id: ActionGroup; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "TRANSFER", label: "Transfer" },
+  { id: "CREATE_PO", label: "Create PO" },
+  { id: "COVERED", label: "Covered" },
 ];
+function actionGroup(action: string): ActionGroup {
+  if (action.startsWith("Transfer")) return "TRANSFER";
+  if (action === "Create PO") return "CREATE_PO";
+  if (action.startsWith("Covered")) return "COVERED";
+  return "all";
+}
+
+/** How on hand compares with the reorder point: lower = more urgent. */
+const urgency = (r: ReorderRow) => (r.reorder_point > 0 ? r.quantity_on_hand / r.reorder_point : r.quantity_on_hand);
+
+/** What each column sorts by. "On hand" sorts by urgency (on hand ÷ reorder point). */
+const SORTERS: Record<string, (r: ReorderRow) => SortValue> = {
+  location: (r) => r.location,
+  product: (r) => r.product,
+  on_hand: urgency,
+  inbound: (r) => r.inbound,
+  action: (r) => r.recommended_action,
+  suggested: (r) => r.suggested_qty,
+  supplier: (r) => r.preferred_supplier,
+  unit_cost: (r) => r.unit_cost,
+  cost: (r) => r.est_purchase_cost,
+};
+
+function buildColumns(sortProps: (key: string) => Pick<Column<ReorderRow>, "onSort" | "sorted">): Column<ReorderRow>[] {
+  return [
+    { key: "location", header: "Location", ...sortProps("location"), render: (r) => r.location },
+    {
+      key: "product",
+      header: "Product",
+      ...sortProps("product"),
+      render: (r) => (
+        <div className="cell-stack">
+          <span className="cell-title">{r.product}</span>
+          <span className="cell-sub">
+            {r.sku ?? "—"} · {r.unit}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: "on_hand",
+      header: "On hand",
+      align: "right",
+      ...sortProps("on_hand"),
+      render: (r) => (
+        <div className="cell-stack cell-stack--right">
+          <span className="cell-title">{qty(r.quantity_on_hand)}</span>
+          <span className="cell-sub">Min. {qty(r.reorder_point)}</span>
+        </div>
+      ),
+    },
+    { key: "inbound", header: "Inbound", align: "right", ...sortProps("inbound"), render: (r) => qty(r.inbound) },
+    { key: "action", header: "Recommended", ...sortProps("action"), render: (r) => <StatusChip status={r.recommended_action} /> },
+    { key: "suggested", header: "Suggested qty", align: "right", ...sortProps("suggested"), render: (r) => qty(r.suggested_qty) },
+    { key: "supplier", header: "Preferred supplier", ...sortProps("supplier"), render: (r) => r.preferred_supplier ?? "—" },
+    {
+      key: "unit_cost",
+      header: "Unit cost",
+      align: "right",
+      ...sortProps("unit_cost"),
+      render: (r) => (r.unit_cost == null ? "—" : money(r.unit_cost)),
+    },
+    {
+      key: "cost",
+      header: "Est. cost",
+      align: "right",
+      ...sortProps("cost"),
+      render: (r) => (r.est_purchase_cost == null ? "—" : money(r.est_purchase_cost)),
+    },
+  ];
+}
 
 export function ReorderAlertsPage() {
   const { scopedInventory, scope, locations } = useApp();
@@ -70,6 +113,26 @@ export function ReorderAlertsPage() {
       return { ...r, sku: inv?.sku ?? null, unit_cost: inv?.unit_cost ?? null };
     });
   }, [scopedRecs, scopedInventory]);
+
+  // R-2: quick filter by recommended action + location filter, most urgent first by default.
+  const [action, setAction] = useState<ActionGroup>("all");
+  const [location, setLocation] = useState("all");
+  useEffect(() => setLocation("all"), [scope]); // a new workspace resets the screen's location filter
+
+  const locationOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.location))).sort(), [rows]);
+  const inLocation = useMemo(() => rows.filter((r) => location === "all" || r.location === location), [rows, location]);
+  const actionCounts = useMemo(() => {
+    const counts: Record<ActionGroup, number> = { all: inLocation.length, TRANSFER: 0, CREATE_PO: 0, COVERED: 0 };
+    inLocation.forEach((r) => {
+      const g = actionGroup(r.recommended_action);
+      if (g !== "all") counts[g] += 1;
+    });
+    return counts;
+  }, [inLocation]);
+
+  const filter = useCallback((r: ReorderRow) => action === "all" || actionGroup(r.recommended_action) === action, [action]);
+  const table = useTableControls(inLocation, { sorters: SORTERS, initialSort: { key: "on_hand", dir: "asc" }, filter });
+  const columns = buildColumns(table.sortProps);
 
   const attention = useMemo(
     () =>
@@ -106,15 +169,43 @@ export function ReorderAlertsPage() {
       <Card
         title="Replenishment recommendations"
         count={rows.length}
-        subtitle="Every position at or below its reorder point, with what to do next: covered by inbound stock, transfer from a DC, or create a purchase order."
+        subtitle="Every position at or below its reorder point, with what to do next. Most urgent first (on hand ÷ reorder point); click a column to sort."
       >
+        <div className="toolbar">
+          <div className="quick-filters" role="group" aria-label="Filter by recommended action">
+            {ACTION_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={`quick-filter${action === f.id ? " quick-filter--active" : ""}`}
+                aria-pressed={action === f.id}
+                onClick={() => setAction(f.id)}
+              >
+                {f.label}
+                <span className="quick-filter__count">{actionCounts[f.id]}</span>
+              </button>
+            ))}
+          </div>
+          <span className="toolbar__spacer" />
+          <label className="select-pill">
+            <ChevronDown size={14} />
+            <select value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Location">
+              <option value="all">All locations</option>
+              {locationOptions.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <DataTable
           columns={columns}
-          rows={rows}
+          rows={table.rows}
           rowKey={(r) => `${r.location}-${r.product}`}
           loading={recs.loading}
           error={recs.error}
-          emptyText="Every position is above its reorder point."
+          emptyText={rows.length ? "No positions match these filters." : "Every position is above its reorder point."}
         />
       </Card>
     </>

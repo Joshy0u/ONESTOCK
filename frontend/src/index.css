@@ -560,6 +560,45 @@ p {
 .toolbar__spacer {
   flex: 1;
 }
+/* quick filter buttons (e.g. Reorder alerts: All / Transfer / Create PO / Covered) */
+.quick-filters {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.quick-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-weight: 500;
+  cursor: pointer;
+}
+.quick-filter:hover {
+  border-color: #c9bfb2;
+}
+.quick-filter--active,
+.quick-filter--active:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.quick-filter__count {
+  font-size: 11.5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+}
+.quick-filter--active .quick-filter__count {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
 .search {
   display: flex;
   align-items: center;
