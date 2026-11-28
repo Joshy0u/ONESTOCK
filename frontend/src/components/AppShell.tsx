@@ -21,12 +21,10 @@ const OPERATIONS = [
   { to: "/inventory", label: "Inventory", icon: Package },
   { to: "/reorder", label: "Reorder alerts", icon: Layers, badge: true },
   { to: "/purchase-orders", label: "Purchase orders and Receiving", icon: ClipboardList },
+  { to: "/network", label: "Network map", icon: Map },
 ];
 
-const INSIGHTS = [
-  { to: "/network", label: "Network map", icon: Map },
-  { to: "/reports", label: "Reports", icon: Boxes },
-];
+const INSIGHTS = [{ to: "/reports", label: "Reports", icon: Boxes }];
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());

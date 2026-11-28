@@ -73,7 +73,7 @@ export function NetworkMapPage() {
   return (
     <>
       <PageHeader
-        crumbs={["Insights", "Network map"]}
+        crumbs={["Operations", "Network map"]}
         title="Network map"
         status={
           <span className="status-line">
@@ -213,26 +213,7 @@ export function NetworkMapPage() {
                 Open reorder alerts <ArrowRight size={14} />
               </Link>
             </div>
-          ) : (
-            <div className="card map-panel">
-              <div className="eyebrow">Locations</div>
-              <ul className="mini-list">
-                {locations.map((l) => (
-                  <li key={l.location_id} className="clickable" onClick={() => setSelected(l.location_id)}>
-                    <div className="cell-stack">
-                      <span className="cell-title">{l.name}</span>
-                      <span className="cell-sub">
-                        {l.location_type} · {l.skus_stocked} SKUs · {num(l.units_on_hand)} units
-                      </span>
-                    </div>
-                    <span className={`pill ${l.low_stock + l.out_of_stock ? "pill--warn" : "pill--ok"}`}>
-                      {l.low_stock + l.out_of_stock ? `${l.low_stock + l.out_of_stock} alerts` : "healthy"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          ) : null}
 
           <div className="card map-panel">
             <div className="eyebrow">Transfers &amp; carriers</div>
