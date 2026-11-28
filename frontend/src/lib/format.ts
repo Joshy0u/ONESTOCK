@@ -43,7 +43,7 @@ export function statusLabel(code: string) {
   return words.map((w, i) => (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join(" ");
 }
 
-export type Tone = "ok" | "warn" | "danger" | "neutral";
+export type Tone = "ok" | "warn" | "danger" | "neutral" | "info";
 
 const EXACT_TONES: Record<string, Tone> = {
   IN_STOCK: "ok",
@@ -51,9 +51,11 @@ const EXACT_TONES: Record<string, Tone> = {
   OUT_OF_STOCK: "danger",
   RECEIVED: "ok",
   COMPLETED: "ok",
-  SUBMITTED: "warn",
+  SUBMITTED: "info",
   PARTIALLY_RECEIVED: "warn",
-  IN_TRANSIT: "warn",
+  "Awaiting delivery": "info",
+  "Partially received": "warn",
+  IN_TRANSIT: "info",
   DRAFT: "neutral",
   CANCELLED: "neutral",
   Low: "ok",
@@ -64,10 +66,13 @@ const EXACT_TONES: Record<string, Tone> = {
   "Partial - matched so far": "warn",
   "Not received yet": "neutral",
   MISMATCH: "danger",
+  Matched: "ok",
+  Mismatch: "danger",
+  "No receipts yet": "neutral",
   Cancelled: "neutral",
   "Arrived on time": "ok",
   "Arrived late": "danger",
-  "On the way": "warn",
+  "On the way": "info",
   Overdue: "danger",
   "No shipment record": "neutral",
   CLASS_A: "ok",

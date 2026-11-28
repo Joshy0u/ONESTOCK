@@ -3,6 +3,10 @@ SELECT
     x.supplier,
     x.deliver_to,
     x.po_status,
+    -- P-2: status of this line on its own (the PO status above covers the whole order)
+    CASE WHEN x.qty_received = 0 THEN 'Awaiting delivery'
+         ELSE 'Partially received'
+    END                                                           AS line_status,
     x.expected_date,
     x.product,
     x.unit,
