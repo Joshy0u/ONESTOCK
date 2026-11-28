@@ -7,11 +7,12 @@ import { Card } from "../components/Card";
 import { Tabs } from "../components/Tabs";
 import { DataTable, type Column } from "../components/DataTable";
 import { Pagination } from "../components/Pagination";
+import { StatusChip } from "../components/StatusChip";
 import { TableSearch, TableSelect } from "../components/TableControls";
 import { useTableControls, type SortValue } from "../hooks/useTableControls";
 import { money, num, pct, qty, shortDate } from "../lib/format";
 import { AS_OF_DATE } from "../lib/asOf";
-import type { AgingStockRow, NetworkPositionRow, SellThroughRow } from "../types";
+import type { AgingStockRow, NetworkPositionRow, SellThroughRow, SupplierScorecardRow, SupplyRiskRow } from "../types";
 
 type SortPropsFn = (key: string) => { onSort: () => void; sorted: "asc" | "desc" | undefined };
 // Stable empty list so the table does not re-sort on every render while data loads.
@@ -21,6 +22,8 @@ const TABS = [
   { id: "network-position", label: "Network position" },
   { id: "aging-stock", label: "Aging stock" },
   { id: "sell-through", label: "Store sell-through" },
+  { id: "scorecard", label: "Supplier scorecard" },
+  { id: "risk", label: "Supply risk" },
 ];
 
 // RR-1: every product, with search, store-coverage filter, sorting and paging.
@@ -135,6 +138,79 @@ function sellColumns(sortProps: SortPropsFn): Column<SellThroughRow>[] {
   ];
 }
 
+// RR-4: supplier scorecard (moved from Purchase orders). Worst rating first by default.
+const RATING_ORDER: Record<string, number> = { "Act now": 0, Watch: 1, Reliable: 2 };
+const SCORECARD_SORTERS: Record<string, (r: SupplierScorecardRow) => SortValue> = {
+  supplier: (r) => r.supplier,
+  rating: (r) => RATING_ORDER[r.rating] ?? 9,
+  due: (r) => r.pos_due,
+  delivered: (r) => r.pos_delivered,
+  on_time: (r) => r.on_time_pct,
+  fill: (r) => r.fill_rate_pct,
+  promised: (r) => r.promised_lead_days,
+  actual: (r) => r.actual_lead_days,
+  late: (r) => r.avg_days_late,
+};
+const scorecardSearch = (r: SupplierScorecardRow) => r.supplier;
+const EMPTY_SCORECARD: SupplierScorecardRow[] = [];
+
+function scorecardColumns(sortProps: SortPropsFn): Column<SupplierScorecardRow>[] {
+  return [
+    { key: "supplier", header: "Supplier", ...sortProps("supplier"), render: (r) => r.supplier },
+    { key: "rating", header: "Rating", ...sortProps("rating"), render: (r) => <StatusChip status={r.rating} /> },
+    { key: "due", header: "POs due", align: "right", ...sortProps("due"), render: (r) => num(r.pos_due) },
+    { key: "delivered", header: "Delivered", align: "right", ...sortProps("delivered"), render: (r) => num(r.pos_delivered) },
+    { key: "on_time", header: "On time", align: "right", ...sortProps("on_time"), render: (r) => pct(r.on_time_pct) },
+    { key: "fill", header: "Fill rate", align: "right", ...sortProps("fill"), render: (r) => pct(r.fill_rate_pct) },
+    { key: "promised", header: "Promised lead", align: "right", ...sortProps("promised"), render: (r) => `${qty(r.promised_lead_days)} d` },
+    { key: "actual", header: "Actual lead", align: "right", ...sortProps("actual"), render: (r) => (r.actual_lead_days == null ? "—" : `${qty(r.actual_lead_days)} d`) },
+    { key: "late", header: "Avg days late", align: "right", ...sortProps("late"), render: (r) => (r.avg_days_late == null ? "—" : qty(r.avg_days_late)) },
+  ];
+}
+
+// RR-5: supply risk for every purchased product (moved from Purchase orders, no 15-row limit).
+function riskGroup(level: string) {
+  if (level.startsWith("High")) return "High";
+  if (level.startsWith("Medium")) return "Medium";
+  return "Low";
+}
+const RISK_ORDER: Record<string, number> = { High: 0, Medium: 1, Low: 2 };
+const RISK_SORTERS: Record<string, (r: SupplyRiskRow) => SortValue> = {
+  product: (r) => r.product,
+  risk: (r) => RISK_ORDER[riskGroup(r.risk_level)],
+  preferred: (r) => r.preferred_supplier,
+  backup: (r) => r.backup_supplier,
+  premium: (r) => r.backup_premium_pct,
+  lead: (r) => r.backup_extra_lead_days,
+  candidates: (r) => r.backup_candidates_in_dept,
+  spend: (r) => r.received_spend,
+};
+const riskSearch = (r: SupplyRiskRow) => `${r.product} ${r.department} ${r.preferred_supplier} ${r.backup_supplier}`;
+const EMPTY_RISK: SupplyRiskRow[] = [];
+
+function riskColumns(sortProps: SortPropsFn): Column<SupplyRiskRow>[] {
+  return [
+    {
+      key: "product",
+      header: "Product",
+      ...sortProps("product"),
+      render: (r) => (
+        <div className="cell-stack">
+          <span className="cell-title">{r.product}</span>
+          <span className="cell-sub">{r.department}</span>
+        </div>
+      ),
+    },
+    { key: "risk", header: "Risk", ...sortProps("risk"), render: (r) => <StatusChip status={r.risk_level} /> },
+    { key: "preferred", header: "Preferred supplier", ...sortProps("preferred"), render: (r) => r.preferred_supplier },
+    { key: "backup", header: "Backup supplier", ...sortProps("backup"), render: (r) => r.backup_supplier },
+    { key: "premium", header: "Backup premium", align: "right", ...sortProps("premium"), render: (r) => (r.backup_premium_pct == null ? "—" : pct(r.backup_premium_pct)) },
+    { key: "lead", header: "Extra lead days", align: "right", ...sortProps("lead"), render: (r) => (r.backup_extra_lead_days == null ? "—" : num(r.backup_extra_lead_days)) },
+    { key: "candidates", header: "Candidates in dept", align: "right", ...sortProps("candidates"), render: (r) => (r.backup_candidates_in_dept == null ? "—" : num(r.backup_candidates_in_dept)) },
+    { key: "spend", header: "Received spend", align: "right", ...sortProps("spend"), render: (r) => money(r.received_spend) },
+  ];
+}
+
 function NetworkTab() {
   const q = useApi(() => api.networkPosition());
   const [coverage, setCoverage] = useState("all");
@@ -237,6 +313,83 @@ function SellTab() {
     </Card>
   );
 }
+function ScorecardTab() {
+  const q = useApi(() => api.supplierScorecard(AS_OF_DATE));
+  const [rating, setRating] = useState("all");
+  const rows = q.data ?? EMPTY_SCORECARD;
+  const filter = useCallback((r: SupplierScorecardRow) => rating === "all" || r.rating === rating, [rating]);
+  const table = useTableControls(rows, {
+    sorters: SCORECARD_SORTERS,
+    initialSort: { key: "rating", dir: "asc" },
+    filter,
+    searchText: scorecardSearch,
+    pageSize: 25,
+  });
+  return (
+    <Card
+      title="Supplier scorecard"
+      count={q.data?.length}
+      subtitle="On-time and fill-rate performance for every supplier with a PO due. Act now first."
+      actions={<span className="pill pill--neutral">As of {shortDate(AS_OF_DATE)}</span>}
+    >
+      <div className="toolbar">
+        <TableSearch value={table.query} onChange={table.setQuery} placeholder="Search supplier…" />
+        <TableSelect value={rating} onChange={setRating} options={["Act now", "Watch", "Reliable"]} allLabel="All ratings" ariaLabel="Rating" />
+      </div>
+      <DataTable
+        columns={scorecardColumns(table.sortProps)}
+        rows={table.rows}
+        rowKey={(r) => r.supplier}
+        loading={q.loading}
+        error={q.error}
+        emptyText={rows.length ? "No suppliers match these filters." : "No supplier activity yet."}
+      />
+      <Pagination page={table.page} pageSize={table.pageSize} total={table.total} noun="suppliers" pageSizes={[10, 25, 50]} onPage={table.setPage} onPageSize={table.setPageSize} />
+    </Card>
+  );
+}
+
+function RiskTab() {
+  const q = useApi(() => api.supplyRisk());
+  const [level, setLevel] = useState("all");
+  const rows = q.data ?? EMPTY_RISK;
+  const filter = useCallback((r: SupplyRiskRow) => level === "all" || riskGroup(r.risk_level) === level, [level]);
+  const table = useTableControls(rows, {
+    sorters: RISK_SORTERS,
+    initialSort: { key: "spend", dir: "desc" },
+    filter,
+    searchText: riskSearch,
+    pageSize: 25,
+  });
+  return (
+    <Card title="Supply risk" count={q.data?.length} subtitle="Every purchased product, ranked by received spend, with how exposed it is to a single supplier.">
+      <div className="toolbar">
+        <TableSearch value={table.query} onChange={table.setQuery} placeholder="Search product, department or supplier…" />
+        <TableSelect
+          value={level}
+          onChange={setLevel}
+          options={[
+            { value: "High", label: "High: single source" },
+            { value: "Medium", label: "Medium: backup over 10% dearer" },
+            { value: "Low", label: "Low" },
+          ]}
+          allLabel="All risk levels"
+          ariaLabel="Risk level"
+        />
+      </div>
+      <DataTable
+        columns={riskColumns(table.sortProps)}
+        rows={table.rows}
+        rowKey={(r) => r.product_id}
+        loading={q.loading}
+        error={q.error}
+        emptyText={rows.length ? "No products match these filters." : "No purchased products found."}
+      />
+      <Pagination page={table.page} pageSize={table.pageSize} total={table.total} noun="products" pageSizes={[10, 25, 50, 100]} onPage={table.setPage} onPageSize={table.setPageSize} />
+    </Card>
+  );
+}
+
 export function ReportsPage() {
   const [params, setParams] = useSearchParams();
   const tab = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as string) : "network-position";
@@ -255,6 +408,8 @@ export function ReportsPage() {
       {tab === "network-position" ? <NetworkTab /> : null}
       {tab === "aging-stock" ? <AgingTab /> : null}
       {tab === "sell-through" ? <SellTab /> : null}
+      {tab === "scorecard" ? <ScorecardTab /> : null}
+      {tab === "risk" ? <RiskTab /> : null}
     </>
   );
 }

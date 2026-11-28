@@ -46,5 +46,4 @@ JOIN product_supplier pref  ON pref.product_id = p.product_id AND pref.is_prefer
 JOIN supplier sp            ON sp.supplier_id  = pref.supplier_id
 LEFT JOIN backup bk         ON bk.product_id   = p.product_id AND bk.rn = 1
 LEFT JOIN supplier sb       ON sb.supplier_id  = bk.supplier_id
-ORDER BY pu.spend DESC
-LIMIT 15;
+ORDER BY pu.spend DESC;
