@@ -59,9 +59,10 @@ export function DataTable<T>({
                 style={{ textAlign: c.align ?? "left", width: c.width }}
                 className={c.onSort ? "sortable" : undefined}
                 onClick={c.onSort}
+                aria-sort={c.sorted === "asc" ? "ascending" : c.sorted === "desc" ? "descending" : undefined}
               >
                 {c.header}
-                {c.sorted ? <span className="sort-arrow">{c.sorted === "asc" ? "↓" : "↑"}</span> : null}
+                {c.sorted ? <span className="sort-arrow">{c.sorted === "asc" ? "↑" : "↓"}</span> : null}
               </th>
             ))}
           </tr>
