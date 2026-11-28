@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, PackageX, Truck, Wallet } from "lucide-react";
+import { AlertTriangle, PackageX, Truck, Wallet } from "lucide-react";
 import { api } from "../api/client";
 import { useApi } from "../hooks/useApi";
 import { useApp } from "../context/AppContext";
@@ -8,6 +8,8 @@ import { KpiCard } from "../components/KpiCard";
 import { Card } from "../components/Card";
 import { DataTable, type Column } from "../components/DataTable";
 import { StatusChip } from "../components/StatusChip";
+import { Pagination } from "../components/Pagination";
+import { TableSearch, TableSelect } from "../components/TableControls";
 import { useTableControls, type SortValue } from "../hooks/useTableControls";
 import { money, num, qty } from "../lib/format";
 import type { ReplenishmentRecommendation } from "../types";
@@ -32,6 +34,9 @@ function actionGroup(action: string): ActionGroup {
 
 /** How on hand compares with the reorder point: lower = more urgent. */
 const urgency = (r: ReorderRow) => (r.reorder_point > 0 ? r.quantity_on_hand / r.reorder_point : r.quantity_on_hand);
+
+/** What a row can be found by in the search box. */
+const searchText = (r: ReorderRow) => `${r.product} ${r.sku ?? ""} ${r.location} ${r.preferred_supplier ?? ""}`;
 
 /** What each column sorts by. "On hand" sorts by urgency (on hand ÷ reorder point). */
 const SORTERS: Record<string, (r: ReorderRow) => SortValue> = {
@@ -131,7 +136,7 @@ export function ReorderAlertsPage() {
   }, [inLocation]);
 
   const filter = useCallback((r: ReorderRow) => action === "all" || actionGroup(r.recommended_action) === action, [action]);
-  const table = useTableControls(inLocation, { sorters: SORTERS, initialSort: { key: "on_hand", dir: "asc" }, filter });
+  const table = useTableControls(inLocation, { sorters: SORTERS, initialSort: { key: "on_hand", dir: "asc" }, filter, searchText, pageSize: 10 });
   const columns = buildColumns(table.sortProps);
 
   const attention = useMemo(
@@ -187,17 +192,8 @@ export function ReorderAlertsPage() {
             ))}
           </div>
           <span className="toolbar__spacer" />
-          <label className="select-pill">
-            <ChevronDown size={14} />
-            <select value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Location">
-              <option value="all">All locations</option>
-              {locationOptions.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </label>
+          <TableSearch value={table.query} onChange={table.setQuery} placeholder="Search product, SKU or supplier…" />
+          <TableSelect value={location} onChange={setLocation} options={locationOptions} allLabel="All locations" ariaLabel="Location" />
         </div>
         <DataTable
           columns={columns}
@@ -206,6 +202,15 @@ export function ReorderAlertsPage() {
           loading={recs.loading}
           error={recs.error}
           emptyText={rows.length ? "No stock records match these filters." : "Every stock record is above its reorder point."}
+        />
+        <Pagination
+          page={table.page}
+          pageSize={table.pageSize}
+          total={table.total}
+          noun="stock records"
+          pageSizes={[10, 25, 50]}
+          onPage={table.setPage}
+          onPageSize={table.setPageSize}
         />
       </Card>
     </>
