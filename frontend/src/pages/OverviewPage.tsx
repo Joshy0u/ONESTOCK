@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -17,6 +17,7 @@ import { PageHeader } from "../components/PageHeader";
 import { KpiCard } from "../components/KpiCard";
 import { Card } from "../components/Card";
 import { InventoryTable } from "../components/InventoryTable";
+import { ComingSoonButton } from "../components/ComingSoonButton";
 import { dateTime, money, num, qty, timeOfDay } from "../lib/format";
 import type { ActivityItem } from "../types";
 
@@ -42,7 +43,6 @@ function activityDetail(item: ActivityItem) {
 }
 
 export function OverviewPage() {
-  const navigate = useNavigate();
   const { overview, scopedInventory, activity, locations, scope, syncedAt, loading, error } = useApp();
 
   const scopeLabel =
@@ -74,12 +74,12 @@ export function OverviewPage() {
         }
         actions={
           <>
-            <button className="btn btn--secondary" type="button" onClick={() => navigate("/purchase-orders")}>
+            <ComingSoonButton hint="Coming soon: receiving goods against a PO is not connected yet.">
               <Download size={16} /> Receive goods · Select PO
-            </button>
-            <button className="btn btn--primary" type="button" onClick={() => navigate("/reports?tab=sell-through")}>
+            </ComingSoonButton>
+            <ComingSoonButton variant="primary" hint="Coming soon: recording a store sale is not connected yet.">
               <Plus size={16} /> Record store sale
-            </button>
+            </ComingSoonButton>
           </>
         }
       />
@@ -137,9 +137,9 @@ export function OverviewPage() {
             the alert to replenish stock.
           </p>
           <div className="reorder-attention__footer">
-            <button className="btn btn--secondary" type="button" onClick={() => navigate("/reorder")}>
+            <ComingSoonButton hint="Coming soon: creating a purchase order from an alert is not connected yet.">
               <ArrowUpRight size={16} /> Create PO from alert
-            </button>
+            </ComingSoonButton>
             <span className="muted small">{low + out} items need attention</span>
           </div>
         </Card>

@@ -365,7 +365,25 @@ p {
 }
 .btn:disabled {
   opacity: 0.45;
-  cursor: default;
+  cursor: not-allowed;
+}
+.btn:disabled:hover {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+.btn--primary:disabled:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+/* "Coming soon" buttons (actions not connected to the backend yet) */
+.soon-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: not-allowed;
+}
+.pill--soon {
+  white-space: nowrap;
 }
 .btn--primary {
   background: var(--brand);
@@ -840,7 +858,12 @@ p {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-top: 6px;
+}
+.reorder-attention__footer > .muted {
+  white-space: nowrap;
 }
 .activity {
   list-style: none;
