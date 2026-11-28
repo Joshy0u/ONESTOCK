@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useApi } from "../hooks/useApi";
@@ -5,8 +6,15 @@ import { PageHeader } from "../components/PageHeader";
 import { Card } from "../components/Card";
 import { Tabs } from "../components/Tabs";
 import { DataTable, type Column } from "../components/DataTable";
+import { Pagination } from "../components/Pagination";
+import { TableSearch, TableSelect } from "../components/TableControls";
+import { useTableControls, type SortValue } from "../hooks/useTableControls";
 import { money, num, pct, qty, shortDate } from "../lib/format";
 import type { AgingStockRow, NetworkPositionRow, SellThroughRow } from "../types";
+
+type SortPropsFn = (key: string) => { onSort: () => void; sorted: "asc" | "desc" | undefined };
+// Stable empty list so the table does not re-sort on every render while data loads.
+const EMPTY_NETWORK: NetworkPositionRow[] = [];
 
 const TABS = [
   { id: "network-position", label: "Network position" },
@@ -14,24 +22,39 @@ const TABS = [
   { id: "sell-through", label: "Store sell-through" },
 ];
 
-const networkColumns: Column<NetworkPositionRow>[] = [
-  {
-    key: "product",
-    header: "Product",
-    render: (r) => (
-      <div className="cell-stack">
-        <span className="cell-title">{r.product}</span>
-        <span className="cell-sub">{r.unit}</span>
-      </div>
-    ),
-  },
-  { key: "dc", header: "DC on hand", align: "right", render: (r) => qty(r.dc_on_hand) },
-  { key: "store", header: "Store on hand", align: "right", render: (r) => qty(r.store_on_hand) },
-  { key: "transit", header: "In transit", align: "right", render: (r) => qty(r.in_transit) },
-  { key: "total", header: "Network total", align: "right", render: (r) => qty(r.network_total) },
-  { key: "value", header: "Network value", align: "right", render: (r) => money(r.network_value) },
-  { key: "stores", header: "Stores stocking", align: "right", render: (r) => num(r.stores_stocking_it) },
-];
+// RR-1: every product, with search, store-coverage filter, sorting and paging.
+const NETWORK_SORTERS: Record<string, (r: NetworkPositionRow) => SortValue> = {
+  product: (r) => r.product,
+  dc: (r) => r.dc_on_hand,
+  store: (r) => r.store_on_hand,
+  transit: (r) => r.in_transit,
+  total: (r) => r.network_total,
+  value: (r) => r.network_value,
+  stores: (r) => r.stores_stocking_it,
+};
+const networkSearch = (r: NetworkPositionRow) => r.product;
+
+function networkColumns(sortProps: SortPropsFn): Column<NetworkPositionRow>[] {
+  return [
+    {
+      key: "product",
+      header: "Product",
+      ...sortProps("product"),
+      render: (r) => (
+        <div className="cell-stack">
+          <span className="cell-title">{r.product}</span>
+          <span className="cell-sub">{r.unit}</span>
+        </div>
+      ),
+    },
+    { key: "dc", header: "DC on hand", align: "right", ...sortProps("dc"), render: (r) => qty(r.dc_on_hand) },
+    { key: "store", header: "Store on hand", align: "right", ...sortProps("store"), render: (r) => qty(r.store_on_hand) },
+    { key: "transit", header: "In transit", align: "right", ...sortProps("transit"), render: (r) => qty(r.in_transit) },
+    { key: "total", header: "Network total", align: "right", ...sortProps("total"), render: (r) => qty(r.network_total) },
+    { key: "value", header: "Network value", align: "right", ...sortProps("value"), render: (r) => money(r.network_value) },
+    { key: "stores", header: "Stores stocking", align: "right", ...sortProps("stores"), render: (r) => num(r.stores_stocking_it) },
+  ];
+}
 
 const agingColumns: Column<AgingStockRow>[] = [
   { key: "location", header: "Location", render: (r) => r.location },
@@ -73,10 +96,37 @@ const sellColumns: Column<SellThroughRow>[] = [
 ];
 
 function NetworkTab() {
-  const q = useApi(() => api.networkPosition(50));
+  const q = useApi(() => api.networkPosition());
+  const [coverage, setCoverage] = useState("all");
+  const filter = useCallback(
+    (r: NetworkPositionRow) =>
+      coverage === "all" || (coverage === "none" ? r.stores_stocking_it === 0 : r.stores_stocking_it > 0),
+    [coverage],
+  );
+  const table = useTableControls(q.data ?? EMPTY_NETWORK, {
+    sorters: NETWORK_SORTERS,
+    initialSort: { key: "value", dir: "desc" },
+    filter,
+    searchText: networkSearch,
+    pageSize: 25,
+  });
   return (
     <Card title="Network inventory position" count={q.data?.length} subtitle="Where each product sits across DCs, stores and in-transit stock, highest network value first.">
-      <DataTable columns={networkColumns} rows={q.data ?? []} rowKey={(r) => r.product_id} loading={q.loading} error={q.error} emptyText="No inventory found." />
+      <div className="toolbar">
+        <TableSearch value={table.query} onChange={table.setQuery} placeholder="Search product…" />
+        <TableSelect
+          value={coverage}
+          onChange={setCoverage}
+          options={[
+            { value: "none", label: "Not in any store yet" },
+            { value: "some", label: "In at least one store" },
+          ]}
+          allLabel="All products"
+          ariaLabel="Store coverage"
+        />
+      </div>
+      <DataTable columns={networkColumns(table.sortProps)} rows={table.rows} rowKey={(r) => r.product_id} loading={q.loading} error={q.error} emptyText={q.data?.length ? "No products match these filters." : "No inventory found."} />
+      <Pagination page={table.page} pageSize={table.pageSize} total={table.total} noun="products" pageSizes={[10, 25, 50, 100]} onPage={table.setPage} onPageSize={table.setPageSize} />
     </Card>
   );
 }

@@ -36,7 +36,7 @@ def get_db():
 
 
 @router.get("/network-position", response_model=list[NetworkPositionResponse])
-def get_network_position(limit: int = 15, db: Session = Depends(get_db)):
+def get_network_position(limit: Optional[int] = Query(default=None, ge=1), db: Session = Depends(get_db)):
     return crud.get_network_inventory_position(db, limit=limit)
 
 

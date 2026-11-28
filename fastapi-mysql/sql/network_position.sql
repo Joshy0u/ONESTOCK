@@ -23,5 +23,4 @@ SELECT
             GROUP BY tl.product_id
         ) tr ON tr.product_id = i.product_id
         GROUP BY p.product_id, p.name, u.code, p.list_price
-        ORDER BY network_value DESC
-        LIMIT :limit;
+        ORDER BY network_value DESC;

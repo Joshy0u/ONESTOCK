@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 from datetime import date
 from pathlib import Path
+from typing import Optional
 
 from models import Carrier, Product
 
@@ -59,11 +60,13 @@ def create_product(db: Session, name: str, sku: str, uom_id: int, list_price: fl
     db.refresh(db_product)
     return db_product
 
-def get_network_inventory_position( db: Session, limit: int = 15):
-
+def get_network_inventory_position(db: Session, limit: Optional[int] = None):
+    # RR-1: returns every product by default (highest network value first);
+    # pass a limit only when a caller wants the top N.
     query_text = load_sql_query("network_position.sql")
-    result = db.execute(text(query_text), {"limit": limit})
-    return [dict(row) for row in result.mappings().all()]
+    result = db.execute(text(query_text))
+    rows = [dict(row) for row in result.mappings().all()]
+    return rows[:limit] if limit else rows
 #[dict(row) for row in result.mappings().all()]
 
 
