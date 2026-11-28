@@ -7,6 +7,7 @@ export function KpiCard({
   sub,
   aside,
   tone = "default",
+  hint,
 }: {
   icon: ReactNode;
   label: string;
@@ -14,9 +15,11 @@ export function KpiCard({
   sub?: string;
   aside?: ReactNode;
   tone?: "default" | "warn" | "danger";
+  /** Optional explanation shown when hovering the card. */
+  hint?: string;
 }) {
   return (
-    <article className={`kpi kpi--${tone}`}>
+    <article className={`kpi kpi--${tone}`} title={hint}>
       <div className="kpi__top">
         <span className="kpi__label">{label}</span>
         <span className="kpi__icon">{icon}</span>

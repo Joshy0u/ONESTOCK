@@ -87,7 +87,7 @@ export function NetworkMapPage() {
             {appError ??
               (appLoading
                 ? "Loading network…"
-                : `${locations.length} locations · ${num(inventory.length)} stock positions · ${inTransit.length} transfer in transit`)}
+                : `${locations.length} locations · ${num(inventory.length)} stock records · ${inTransit.length} transfer in transit`)}
           </span>
         }
         actions={

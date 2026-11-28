@@ -83,7 +83,7 @@ function NetworkTab() {
 function AgingTab() {
   const q = useApi(() => api.agingStock());
   return (
-    <Card title="Aging stock" count={q.data?.length} subtitle="Positions with no movement for 30+ days, by value tied up.">
+    <Card title="Aging stock" count={q.data?.length} subtitle="Stock records with no movement for 30+ days, by value tied up.">
       <DataTable columns={agingColumns} rows={q.data ?? []} rowKey={(r) => `${r.location}-${r.product}`} loading={q.loading} error={q.error} emptyText="Nothing is sitting idle." />
     </Card>
   );

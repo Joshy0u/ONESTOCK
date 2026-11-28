@@ -84,7 +84,7 @@ export function OverviewPage() {
   const units = scopedInventory.reduce((sum, r) => sum + r.quantity_on_hand, 0);
   const products = new Set(scopedInventory.map((r) => r.product_id)).size;
   const categories = new Set(scopedInventory.map((r) => r.department)).size;
-  // Top 5 positions at or below their reorder point, most urgent first (on hand ÷ reorder point).
+  // Top 5 stock records at or below their reorder point, most urgent first (on hand ÷ reorder point).
   const lowest = scopedInventory
     .filter((r) => r.stock_status !== "IN_STOCK")
     .sort((a, b) => a.quantity_on_hand / Math.max(a.reorder_point, 1) - b.quantity_on_hand / Math.max(b.reorder_point, 1))
@@ -93,7 +93,7 @@ export function OverviewPage() {
   return (
     <>
       <PageHeader
-        crumbs={["Inventory", "Overview"]}
+        crumbs={["Operations", "Overview"]}
         title="Overview"
         status={
           error ? (
@@ -162,7 +162,7 @@ export function OverviewPage() {
 
       <Card
         title="Lowest stock"
-        subtitle={`Up to 5 positions closest to running out across ${scopeLabel}, most urgent first (on hand ÷ reorder point).`}
+        subtitle={`Up to 5 stock records closest to running out across ${scopeLabel}, most urgent first (on hand ÷ reorder point).`}
         actions={
           <Link to="/inventory?status=LOW_STOCK" className="link">
             View all low stock in Inventory <ArrowRight size={14} />

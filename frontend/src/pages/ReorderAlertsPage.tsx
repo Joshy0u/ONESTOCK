@@ -154,7 +154,7 @@ export function ReorderAlertsPage() {
         status={
           <span className="status-line">
             <span className={`dot ${attention.length ? "dot--warn" : "dot--ok"}`} />
-            {attention.length} positions at or below their reorder point
+            {attention.length} stock records at or below their reorder point
           </span>
         }
       />
@@ -169,7 +169,7 @@ export function ReorderAlertsPage() {
       <Card
         title="Replenishment recommendations"
         count={rows.length}
-        subtitle="Every position at or below its reorder point, with what to do next. Most urgent first (on hand ÷ reorder point); click a column to sort."
+        subtitle="Every stock record at or below its reorder point, with what to do next. Most urgent first (on hand ÷ reorder point); click a column to sort."
       >
         <div className="toolbar">
           <div className="quick-filters" role="group" aria-label="Filter by recommended action">
@@ -205,7 +205,7 @@ export function ReorderAlertsPage() {
           rowKey={(r) => `${r.location}-${r.product}`}
           loading={recs.loading}
           error={recs.error}
-          emptyText={rows.length ? "No positions match these filters." : "Every position is above its reorder point."}
+          emptyText={rows.length ? "No stock records match these filters." : "Every stock record is above its reorder point."}
         />
       </Card>
     </>

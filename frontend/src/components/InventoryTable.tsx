@@ -115,7 +115,9 @@ export function InventoryTable({ rows, pageSize: initialPageSize = 7, title = "I
       <header className="card__head">
         <h3 className="card__title">
           {title}
-          <span className="pill pill--neutral">{rows.length.toLocaleString("en-US")} positions</span>
+          <span className="pill pill--neutral" title="One stock record = one product at one location. A product kept at 2 locations has 2 records.">
+            {rows.length.toLocaleString("en-US")} stock records
+          </span>
         </h3>
         <div className="columns-menu">
           <button className="btn btn--secondary" type="button" onClick={() => setColumnsOpen((o) => !o)}>
@@ -194,8 +196,8 @@ export function InventoryTable({ rows, pageSize: initialPageSize = 7, title = "I
         </label>
       </div>
 
-      <DataTable columns={columns} rows={pageRows} rowKey={(r) => r.inventory_id} selectable emptyText="No positions match these filters." />
-      <Pagination page={page} pageSize={pageSize} total={filtered.length} noun="products" onPage={setPage} onPageSize={setPageSize} />
+      <DataTable columns={columns} rows={pageRows} rowKey={(r) => r.inventory_id} selectable emptyText="No stock records match these filters." />
+      <Pagination page={page} pageSize={pageSize} total={filtered.length} noun="stock records" onPage={setPage} onPageSize={setPageSize} />
     </Card>
   );
 }
