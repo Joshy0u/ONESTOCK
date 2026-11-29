@@ -3,6 +3,7 @@ FROM (
     SELECT
         po.po_id,
         s.name                                         AS supplier,
+        l.name                                         AS deliver_to,
         st.code                                        AS po_status,
         ROUND(ordv.value_ordered, 2)                   AS value_ordered,
         ROUND(COALESCE(rcvv.value_received, 0), 2)     AS value_received,
@@ -23,6 +24,7 @@ FROM (
     FROM purchase_order po
     JOIN supplier s ON s.supplier_id = po.supplier_id
     JOIN status st  ON st.status_id  = po.status_id
+    JOIN location l ON l.location_id = po.dest_location_id
     JOIN (
         SELECT po_id, SUM(quantity_ordered * unit_cost) AS value_ordered
         FROM po_line

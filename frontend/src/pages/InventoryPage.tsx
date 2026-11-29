@@ -17,12 +17,12 @@ export function InventoryPage() {
   return (
     <>
       <PageHeader
-        crumbs={["Inventory", "Positions"]}
+        crumbs={["Operations", "Inventory"]}
         title="Inventory"
         status={
           <span className="status-line">
             <span className="dot dot--ok" />
-            {num(scopedInventory.length)} stock positions · {scopeName}
+            {num(scopedInventory.length)} stock records · {scopeName}
           </span>
         }
       />
@@ -30,9 +30,10 @@ export function InventoryPage() {
       <section className="kpi-grid">
         <KpiCard
           icon={<Boxes size={18} />}
-          label="Stock positions"
+          label="Stock records"
           value={num(scopedInventory.length)}
-          sub="Product × location pairs"
+          sub="Product × location"
+          hint="One stock record = one product at one location. A product kept at 2 locations has 2 records."
           aside={<span>{num(new Set(scopedInventory.map((r) => r.product_id)).size)} products</span>}
         />
         <KpiCard
@@ -45,17 +46,17 @@ export function InventoryPage() {
           icon={<Warehouse size={18} />}
           label="In distribution centres"
           value={money(value(dcRows), 0)}
-          sub={`${num(dcRows.length)} positions`}
+          sub={`${num(dcRows.length)} stock records`}
         />
         <KpiCard
           icon={<Store size={18} />}
           label="In stores"
           value={money(value(storeRows), 0)}
-          sub={`${num(storeRows.length)} positions`}
+          sub={`${num(storeRows.length)} stock records`}
         />
       </section>
 
-      <InventoryTable rows={scopedInventory} pageSize={12} title="All positions" />
+      <InventoryTable rows={scopedInventory} pageSize={12} title="All stock records" />
     </>
   );
 }

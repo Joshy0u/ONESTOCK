@@ -12,6 +12,8 @@ interface AppContextValue {
   inventory: InventoryPosition[];
   /** Inventory filtered to the selected scope (all locations or one). */
   scopedInventory: InventoryPosition[];
+  /** W-1: name of the Workspace location, or null when Workspace is "All locations". */
+  scopeName: string | null;
   activity: ActivityItem[];
   loading: boolean;
   error: string | null;
@@ -64,9 +66,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [inventory, scope],
   );
 
+  const scopeName = useMemo(
+    () => (scope === "all" ? null : (locations.find((l) => l.location_id === scope)?.name ?? null)),
+    [scope, locations],
+  );
+
   const value = useMemo<AppContextValue>(
-    () => ({ scope, setScope, locations, overview, inventory, scopedInventory, activity, loading, error, syncedAt, reload }),
-    [scope, locations, overview, inventory, scopedInventory, activity, loading, error, syncedAt, reload],
+    () => ({ scope, setScope, locations, overview, inventory, scopedInventory, scopeName, activity, loading, error, syncedAt, reload }),
+    [scope, locations, overview, inventory, scopedInventory, scopeName, activity, loading, error, syncedAt, reload],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

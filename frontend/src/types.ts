@@ -138,6 +138,8 @@ export interface PurchaseBacklogRow {
   supplier: string;
   deliver_to: string;
   po_status: string;
+  /** P-2: "Awaiting delivery" (nothing received on this line yet) or "Partially received" */
+  line_status: string;
   expected_date: string;
   product: string;
   unit: string;
@@ -187,6 +189,7 @@ export interface SupplyRiskRow {
 export interface ThreeWayMatchRow {
   po_id: number;
   supplier: string;
+  deliver_to: string;
   po_status: string;
   value_ordered: number;
   value_received: number;

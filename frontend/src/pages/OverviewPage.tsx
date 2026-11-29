@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -16,9 +16,12 @@ import { useApp } from "../context/AppContext";
 import { PageHeader } from "../components/PageHeader";
 import { KpiCard } from "../components/KpiCard";
 import { Card } from "../components/Card";
-import { InventoryTable } from "../components/InventoryTable";
-import { dateTime, money, num, qty, timeOfDay } from "../lib/format";
-import type { ActivityItem } from "../types";
+import { DataTable, type Column } from "../components/DataTable";
+import { StatusChip } from "../components/StatusChip";
+import { WorkspaceNote } from "../components/WorkspaceNote";
+import { ComingSoonButton } from "../components/ComingSoonButton";
+import { dateTime, money, num, qty, statusLabel, timeOfDay } from "../lib/format";
+import type { ActivityItem, InventoryPosition } from "../types";
 
 const ACTIVITY_LABEL: Record<string, string> = {
   RECEIPT: "Goods received",
@@ -41,9 +44,37 @@ function activityDetail(item: ActivityItem) {
   return `${item.product} · ${qty(item.quantity)} ${item.unit} at ${item.location}${ref}`;
 }
 
+/** O-1: the short "lowest stock" list that replaces the full inventory table on Overview. */
+const lowestColumns: Column<InventoryPosition>[] = [
+  {
+    key: "product",
+    header: "Product",
+    render: (r) => (
+      <div className="cell-stack">
+        <span className="cell-title">{r.product}</span>
+        <span className="cell-sub">{r.sku}</span>
+      </div>
+    ),
+  },
+  { key: "location", header: "Location", render: (r) => r.location },
+  {
+    key: "on_hand",
+    header: "On hand",
+    align: "right",
+    render: (r) => (
+      <div className="cell-stack cell-stack--right">
+        <span className="cell-title">
+          {qty(r.quantity_on_hand)} <span className="cell-unit">{r.unit === "EA" ? "units" : r.unit}</span>
+        </span>
+        <span className="cell-sub">Min. {qty(r.reorder_point)}</span>
+      </div>
+    ),
+  },
+  { key: "status", header: "Status", render: (r) => <StatusChip status={r.stock_status} label={statusLabel(r.stock_status)} /> },
+];
+
 export function OverviewPage() {
-  const navigate = useNavigate();
-  const { overview, scopedInventory, activity, locations, scope, syncedAt, loading, error } = useApp();
+  const { overview, scopedInventory, activity, locations, scope, scopeName, syncedAt, loading, error } = useApp();
 
   const scopeLabel =
     scope === "all" ? "all locations" : (locations.find((l) => l.location_id === scope)?.name ?? "this location");
@@ -54,11 +85,16 @@ export function OverviewPage() {
   const units = scopedInventory.reduce((sum, r) => sum + r.quantity_on_hand, 0);
   const products = new Set(scopedInventory.map((r) => r.product_id)).size;
   const categories = new Set(scopedInventory.map((r) => r.department)).size;
+  // Top 5 stock records at or below their reorder point, most urgent first (on hand ÷ reorder point).
+  const lowest = scopedInventory
+    .filter((r) => r.stock_status !== "IN_STOCK")
+    .sort((a, b) => a.quantity_on_hand / Math.max(a.reorder_point, 1) - b.quantity_on_hand / Math.max(b.reorder_point, 1))
+    .slice(0, 5);
 
   return (
     <>
       <PageHeader
-        crumbs={["Inventory", "Overview"]}
+        crumbs={["Operations", "Overview"]}
         title="Overview"
         status={
           error ? (
@@ -74,12 +110,12 @@ export function OverviewPage() {
         }
         actions={
           <>
-            <button className="btn btn--secondary" type="button" onClick={() => navigate("/purchase-orders")}>
+            <ComingSoonButton hint="Coming soon: receiving goods against a PO is not connected yet.">
               <Download size={16} /> Receive goods · Select PO
-            </button>
-            <button className="btn btn--primary" type="button" onClick={() => navigate("/reports?tab=sell-through")}>
+            </ComingSoonButton>
+            <ComingSoonButton variant="primary" hint="Coming soon: recording a store sale is not connected yet.">
               <Plus size={16} /> Record store sale
-            </button>
+            </ComingSoonButton>
           </>
         }
       />
@@ -125,7 +161,20 @@ export function OverviewPage() {
         />
       </section>
 
-      <InventoryTable rows={scopedInventory} pageSize={7} title="Inventory" />
+      <Card
+        title="Lowest stock"
+        subtitle={`Up to 5 stock records closest to running out across ${scopeLabel}, most urgent first (on hand ÷ reorder point).`}
+        actions={
+          <>
+            {scopeName ? <WorkspaceNote name={scopeName} /> : null}
+            <Link to="/inventory?status=LOW_STOCK" className="link">
+              View all low stock in Inventory <ArrowRight size={14} />
+            </Link>
+          </>
+        }
+      >
+        <DataTable columns={scopeName ? lowestColumns.filter((c) => c.key !== "location") : lowestColumns} rows={lowest} rowKey={(r) => r.inventory_id} loading={loading} emptyText="Nothing is below its reorder point." />
+      </Card>
 
       <section className="two-col">
         <Card tone="beige" className="reorder-attention">
@@ -137,9 +186,9 @@ export function OverviewPage() {
             the alert to replenish stock.
           </p>
           <div className="reorder-attention__footer">
-            <button className="btn btn--secondary" type="button" onClick={() => navigate("/reorder")}>
+            <ComingSoonButton hint="Coming soon: creating a purchase order from an alert is not connected yet.">
               <ArrowUpRight size={16} /> Create PO from alert
-            </button>
+            </ComingSoonButton>
             <span className="muted small">{low + out} items need attention</span>
           </div>
         </Card>
@@ -147,8 +196,8 @@ export function OverviewPage() {
         <Card
           title="Recent activity"
           actions={
-            <Link to="/reports?tab=transfer-pipeline" className="link">
-              View all activity <ArrowRight size={14} />
+            <Link to="/network" className="link">
+              View transfers <ArrowRight size={14} />
             </Link>
           }
         >

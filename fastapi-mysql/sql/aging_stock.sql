@@ -31,5 +31,4 @@ JOIN location l               ON l.location_id  = i.location_id
 JOIN product_supplier ps      ON ps.product_id  = i.product_id AND ps.is_preferred = 1
 WHERE i.quantity_on_hand > 0
   AND DATEDIFF(:as_of_date, lm.last_any) >= 30
-ORDER BY value_at_cost DESC
-LIMIT 15;
+ORDER BY days_without_movement DESC, value_at_cost DESC;

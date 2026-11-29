@@ -48,6 +48,7 @@ class PurchaseBacklog(BaseModel):
     supplier: str
     deliver_to: str
     po_status: str
+    line_status: str
     expected_date: date
     product: str
     unit: str
@@ -120,6 +121,7 @@ class SupplyRiskResponse(BaseModel):
 class ThreeWayMatchResponse(BaseModel):
     po_id: int
     supplier: str
+    deliver_to: str
     po_status: str
     value_ordered: float
     value_received: float

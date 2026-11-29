@@ -40,7 +40,8 @@ export const api = {
   products: () => get<Product[]>("/products/"),
 
   // the ten core reports
-  networkPosition: (limit = 15) => get<NetworkPositionRow[]>(`/analytics/network-position?limit=${limit}`),
+  networkPosition: (limit?: number) =>
+    get<NetworkPositionRow[]>(`/analytics/network-position${limit ? `?limit=${limit}` : ""}`),
   replenishments: (asOfDate?: string) => get<ReplenishmentRecommendation[]>(withDate("/analytics/replenishments", asOfDate)),
   agingStock: (asOfDate?: string) => get<AgingStockRow[]>(withDate("/analytics/aging-stock", asOfDate)),
   productDemand: () => get<ProductDemandRow[]>("/analytics/product-demand"),
