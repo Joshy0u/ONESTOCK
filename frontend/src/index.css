@@ -548,6 +548,16 @@ p {
   color: var(--ok);
   border-color: transparent;
 }
+/* W-1 / W-2: which locations a screen is showing */
+.pill--scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: transparent;
+  white-space: nowrap;
+}
 .pill--warn {
   background: var(--warn-bg);
   color: var(--warn);

@@ -18,6 +18,7 @@ import { KpiCard } from "../components/KpiCard";
 import { Card } from "../components/Card";
 import { DataTable, type Column } from "../components/DataTable";
 import { StatusChip } from "../components/StatusChip";
+import { WorkspaceNote } from "../components/WorkspaceNote";
 import { ComingSoonButton } from "../components/ComingSoonButton";
 import { dateTime, money, num, qty, statusLabel, timeOfDay } from "../lib/format";
 import type { ActivityItem, InventoryPosition } from "../types";
@@ -73,7 +74,7 @@ const lowestColumns: Column<InventoryPosition>[] = [
 ];
 
 export function OverviewPage() {
-  const { overview, scopedInventory, activity, locations, scope, syncedAt, loading, error } = useApp();
+  const { overview, scopedInventory, activity, locations, scope, scopeName, syncedAt, loading, error } = useApp();
 
   const scopeLabel =
     scope === "all" ? "all locations" : (locations.find((l) => l.location_id === scope)?.name ?? "this location");
@@ -164,12 +165,15 @@ export function OverviewPage() {
         title="Lowest stock"
         subtitle={`Up to 5 stock records closest to running out across ${scopeLabel}, most urgent first (on hand ÷ reorder point).`}
         actions={
-          <Link to="/inventory?status=LOW_STOCK" className="link">
-            View all low stock in Inventory <ArrowRight size={14} />
-          </Link>
+          <>
+            {scopeName ? <WorkspaceNote name={scopeName} /> : null}
+            <Link to="/inventory?status=LOW_STOCK" className="link">
+              View all low stock in Inventory <ArrowRight size={14} />
+            </Link>
+          </>
         }
       >
-        <DataTable columns={lowestColumns} rows={lowest} rowKey={(r) => r.inventory_id} loading={loading} emptyText="Nothing is below its reorder point." />
+        <DataTable columns={scopeName ? lowestColumns.filter((c) => c.key !== "location") : lowestColumns} rows={lowest} rowKey={(r) => r.inventory_id} loading={loading} emptyText="Nothing is below its reorder point." />
       </Card>
 
       <section className="two-col">

@@ -7,6 +7,7 @@ import { useApp } from "../context/AppContext";
 import { PageHeader } from "../components/PageHeader";
 import { StatusChip } from "../components/StatusChip";
 import { TransferPipelineTable } from "../components/TransferPipelineTable";
+import { AllLocationsNote } from "../components/WorkspaceNote";
 import { money, num, qty, statusLabel } from "../lib/format";
 // Type-only import: the Three.js scene module (and the `three` package) is only
 // loaded at runtime when ENABLE_3D_MAP is true. See the dynamic import below.
@@ -92,6 +93,7 @@ export function NetworkMapPage() {
         }
         actions={
           <>
+            <AllLocationsNote />
             {ENABLE_3D_MAP ? (
               <>
                 <label className="toggle">

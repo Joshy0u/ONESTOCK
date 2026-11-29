@@ -10,6 +10,7 @@ import { DataTable, type Column } from "../components/DataTable";
 import { StatusChip } from "../components/StatusChip";
 import { Pagination } from "../components/Pagination";
 import { TableSearch, TableSelect } from "../components/TableControls";
+import { WorkspaceNote } from "../components/WorkspaceNote";
 import { useTableControls, type SortValue } from "../hooks/useTableControls";
 import { money, num, qty } from "../lib/format";
 import type { ReplenishmentRecommendation } from "../types";
@@ -101,10 +102,9 @@ function buildColumns(sortProps: (key: string) => Pick<Column<ReorderRow>, "onSo
 }
 
 export function ReorderAlertsPage() {
-  const { scopedInventory, scope, locations } = useApp();
+  const { scopedInventory, scopeName } = useApp();
   const recs = useApi(() => api.replenishments());
 
-  const scopeName = scope === "all" ? null : (locations.find((l) => l.location_id === scope)?.name ?? null);
   const scopedRecs = useMemo(() => {
     const rows = recs.data ?? [];
     return scopeName ? rows.filter((r) => r.location === scopeName) : rows;
@@ -122,7 +122,7 @@ export function ReorderAlertsPage() {
   // R-2: quick filter by recommended action + location filter, most urgent first by default.
   const [action, setAction] = useState<ActionGroup>("all");
   const [location, setLocation] = useState("all");
-  useEffect(() => setLocation("all"), [scope]); // a new workspace resets the screen's location filter
+  useEffect(() => setLocation("all"), [scopeName]); // a new workspace resets the screen's location filter
 
   const locationOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.location))).sort(), [rows]);
   const inLocation = useMemo(() => rows.filter((r) => location === "all" || r.location === location), [rows, location]);
@@ -137,7 +137,8 @@ export function ReorderAlertsPage() {
 
   const filter = useCallback((r: ReorderRow) => action === "all" || actionGroup(r.recommended_action) === action, [action]);
   const table = useTableControls(inLocation, { sorters: SORTERS, initialSort: { key: "on_hand", dir: "asc" }, filter, searchText, pageSize: 10 });
-  const columns = buildColumns(table.sortProps);
+  // W-1: one workspace location means every row is that location, so its column is hidden.
+  const columns = buildColumns(table.sortProps).filter((c) => !(scopeName && c.key === "location"));
 
   const attention = useMemo(
     () =>
@@ -193,7 +194,11 @@ export function ReorderAlertsPage() {
           </div>
           <span className="toolbar__spacer" />
           <TableSearch value={table.query} onChange={table.setQuery} placeholder="Search product, SKU or supplier…" />
-          <TableSelect value={location} onChange={setLocation} options={locationOptions} allLabel="All locations" ariaLabel="Location" />
+          {scopeName ? (
+            <WorkspaceNote name={scopeName} />
+          ) : (
+            <TableSelect value={location} onChange={setLocation} options={locationOptions} allLabel="All locations" ariaLabel="Location" />
+          )}
         </div>
         <DataTable
           columns={columns}

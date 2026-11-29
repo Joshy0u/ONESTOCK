@@ -4,6 +4,8 @@ import { Box, ChevronDown, Columns3, Search, SlidersHorizontal } from "lucide-re
 import { Card } from "./Card";
 import { DataTable, type Column } from "./DataTable";
 import { Pagination } from "./Pagination";
+import { WorkspaceNote } from "./WorkspaceNote";
+import { useApp } from "../context/AppContext";
 import { StatusChip } from "./StatusChip";
 import { money, qty, statusLabel } from "../lib/format";
 import type { InventoryPosition, StockStatus } from "../types";
@@ -15,6 +17,7 @@ const COLUMN_LABEL: Record<OptionalColumn, string> = { sku: "SKU", category: "Ca
 
 export function InventoryTable({ rows, pageSize: initialPageSize = 7, title = "Inventory" }: { rows: InventoryPosition[]; pageSize?: number; title?: string }) {
   const [params] = useSearchParams();
+  const { scopeName } = useApp();
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("all");
   const [location, setLocation] = useState("all");
@@ -47,6 +50,7 @@ export function InventoryTable({ rows, pageSize: initialPageSize = 7, title = "I
   }, [rows, search, department, location, status, sortKey, sortDir]);
 
   useEffect(() => setPage(1), [search, department, location, status, pageSize, rows]);
+  useEffect(() => setLocation("all"), [scopeName]); // W-1: a new workspace resets this filter
 
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
 
@@ -95,7 +99,7 @@ export function InventoryTable({ rows, pageSize: initialPageSize = 7, title = "I
       ),
     },
     { key: "status", header: "Status", render: (r) => <StatusChip status={r.stock_status} label={statusLabel(r.stock_status)} /> },
-    ...(visible.has("location") ? [{ key: "location", header: "Location", render: (r: InventoryPosition) => r.location }] : []),
+    ...(visible.has("location") && !scopeName ? [{ key: "location", header: "Location", render: (r: InventoryPosition) => r.location }] : []),
     ...(visible.has("value")
       ? [
           {
@@ -125,7 +129,7 @@ export function InventoryTable({ rows, pageSize: initialPageSize = 7, title = "I
           </button>
           {columnsOpen ? (
             <div className="popover">
-              {OPTIONAL_COLUMNS.map((c) => (
+              {OPTIONAL_COLUMNS.filter((c) => !(scopeName && c === "location")).map((c) => (
                 <label key={c} className="popover__row">
                   <input
                     type="checkbox"
@@ -161,17 +165,21 @@ export function InventoryTable({ rows, pageSize: initialPageSize = 7, title = "I
             ))}
           </select>
         </label>
-        <label className="select-pill">
-          <ChevronDown size={14} />
-          <select value={location} onChange={(e) => setLocation(e.target.value)}>
-            <option value="all">All locations</option>
-            {locations.map((l) => (
-              <option key={l} value={l}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
+        {scopeName ? (
+          <WorkspaceNote name={scopeName} />
+        ) : (
+          <label className="select-pill">
+            <ChevronDown size={14} />
+            <select value={location} onChange={(e) => setLocation(e.target.value)}>
+              <option value="all">All locations</option>
+              {locations.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button
           className="btn btn--secondary"
           type="button"

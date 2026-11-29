@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ClipboardList, Receipt } from "lucide-react";
 import { api } from "../api/client";
@@ -12,6 +12,8 @@ import { Pagination } from "../components/Pagination";
 import { TableSearch, TableSelect } from "../components/TableControls";
 import { useTableControls, type SortValue } from "../hooks/useTableControls";
 import { AS_OF_DATE } from "../lib/asOf";
+import { WorkspaceNote } from "../components/WorkspaceNote";
+import { useApp } from "../context/AppContext";
 import { money, qty, shortDate, statusLabel } from "../lib/format";
 import type { PurchaseBacklogRow, ThreeWayMatchRow } from "../types";
 
@@ -144,9 +146,15 @@ function matchColumns(sortProps: SortPropsFn): Column<ThreeWayMatchRow>[] {
 
 function BacklogTab() {
   const q = useApi(() => api.purchaseBacklog(AS_OF_DATE));
-  const rows = q.data ?? EMPTY_BACKLOG;
+  const { scopeName } = useApp();
+  // W-1: with one workspace location, only POs delivered there are shown.
+  const rows = useMemo(() => {
+    const all = q.data ?? EMPTY_BACKLOG;
+    return scopeName ? all.filter((r) => r.deliver_to === scopeName) : all;
+  }, [q.data, scopeName]);
   const [supplier, setSupplier] = useState("all");
   const [deliverTo, setDeliverTo] = useState("all");
+  useEffect(() => setDeliverTo("all"), [scopeName]); // W-1: a new workspace resets this filter
   const [lineStatus, setLineStatus] = useState("all");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const suppliers = useMemo(() => uniqueSorted(rows.map((r) => r.supplier)), [rows]);
@@ -170,14 +178,18 @@ function BacklogTab() {
   return (
     <Card
       title="Open purchase order lines"
-      count={q.data?.length}
+      count={rows.length}
       subtitle="PO lines we ordered but have not fully received, most overdue first. Main users: purchasing and DC managers."
       actions={<span className="pill pill--neutral">As of {shortDate(AS_OF_DATE)}</span>}
     >
       <div className="toolbar">
         <TableSearch value={table.query} onChange={table.setQuery} placeholder="Search PO, product, supplier…" />
         <TableSelect value={supplier} onChange={setSupplier} options={suppliers} allLabel="All suppliers" ariaLabel="Supplier" />
-        <TableSelect value={deliverTo} onChange={setDeliverTo} options={locations} allLabel="All destinations" ariaLabel="Deliver to" />
+        {scopeName ? (
+          <WorkspaceNote name={scopeName} />
+        ) : (
+          <TableSelect value={deliverTo} onChange={setDeliverTo} options={locations} allLabel="All destinations" ariaLabel="Deliver to" />
+        )}
         <TableSelect value={lineStatus} onChange={setLineStatus} options={["Awaiting delivery", "Partially received"]} allLabel="All line statuses" ariaLabel="Line status" />
         <button
           type="button"
@@ -190,7 +202,7 @@ function BacklogTab() {
         </button>
       </div>
       <DataTable
-        columns={backlogColumns(table.sortProps)}
+        columns={backlogColumns(table.sortProps).filter((c) => !(scopeName && c.key === "deliver_to"))}
         rows={table.rows}
         rowKey={(r) => `${r.po_id}-${r.product}`}
         loading={q.loading}
@@ -204,10 +216,15 @@ function BacklogTab() {
 
 function MatchTab() {
   const q = useApi(() => api.threeWayMatch());
-  const rows = q.data ?? EMPTY_MATCH;
+  const { scopeName } = useApp();
+  const rows = useMemo(() => {
+    const all = q.data ?? EMPTY_MATCH;
+    return scopeName ? all.filter((r) => r.deliver_to === scopeName) : all;
+  }, [q.data, scopeName]);
   const [result, setResult] = useState("all");
   const [supplier, setSupplier] = useState("all");
   const [deliverTo, setDeliverTo] = useState("all");
+  useEffect(() => setDeliverTo("all"), [scopeName]); // W-1: a new workspace resets this filter
   const results = useMemo(() => uniqueSorted(rows.map((r) => ledgerCheck(r.match_status))), [rows]);
   const suppliers = useMemo(() => uniqueSorted(rows.map((r) => r.supplier)), [rows]);
   const locations = useMemo(() => uniqueSorted(rows.map((r) => r.deliver_to)), [rows]);
@@ -228,17 +245,21 @@ function MatchTab() {
   return (
     <Card
       title="Three-way match"
-      count={q.data?.length}
+      count={rows.length}
       subtitle="For each PO, checks that what we ordered, what we received and what was posted to the ledger (financial_transaction) agree. Ledger check shows the result; mismatches come first. Main users: finance and HQ."
     >
       <div className="toolbar">
         <TableSearch value={table.query} onChange={table.setQuery} placeholder="Search PO number or supplier…" />
         <TableSelect value={result} onChange={setResult} options={results} allLabel="All ledger checks" ariaLabel="Ledger check" />
         <TableSelect value={supplier} onChange={setSupplier} options={suppliers} allLabel="All suppliers" ariaLabel="Supplier" />
-        <TableSelect value={deliverTo} onChange={setDeliverTo} options={locations} allLabel="All destinations" ariaLabel="Deliver to" />
+        {scopeName ? (
+          <WorkspaceNote name={scopeName} />
+        ) : (
+          <TableSelect value={deliverTo} onChange={setDeliverTo} options={locations} allLabel="All destinations" ariaLabel="Deliver to" />
+        )}
       </div>
       <DataTable
-        columns={matchColumns(table.sortProps)}
+        columns={matchColumns(table.sortProps).filter((c) => !(scopeName && c.key === "deliver_to"))}
         rows={table.rows}
         rowKey={(r) => r.po_id}
         loading={q.loading}

@@ -8,6 +8,7 @@ import { Tabs } from "../components/Tabs";
 import { DataTable, type Column } from "../components/DataTable";
 import { Pagination } from "../components/Pagination";
 import { StatusChip } from "../components/StatusChip";
+import { AllLocationsNote } from "../components/WorkspaceNote";
 import { TableSearch, TableSelect } from "../components/TableControls";
 import { useTableControls, type SortValue } from "../hooks/useTableControls";
 import { money, num, pct, qty, shortDate } from "../lib/format";
@@ -398,6 +399,7 @@ export function ReportsPage() {
       <PageHeader
         crumbs={["Insights", "Reports"]}
         title="Reports"
+        actions={<AllLocationsNote />}
         status={
           <span className="status-line">
             <span className="dot dot--ok" /> Core analytics served live from the OneStock API.
